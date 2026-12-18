@@ -43,7 +43,7 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 
 const BLANK_FILTERS = {
   filterOn: 'entry', from: '', to: '', subProduct: 'all', company: 'all', region: 'all',
-  assignUser: 'all', statusType: 'all', outcome: 'all', filterBy: 'all',
+  division: 'all', statusType: 'all',
 };
 
 const state = {
@@ -122,19 +122,6 @@ function scoped() {
   return r.region ? tickets.filter((t) => t.region === r.region) : tickets.slice();
 }
 
-function searchMatch(t) {
-  const q = state.q.trim().toLowerCase();
-  if (!q) return true;
-  const by = state.f.filterBy;
-  const pool =
-    by === 'policy' ? [t.policyNo]
-    : by === 'application' ? [t.appNo]
-    : by === 'ticket' ? [tno(t), t.crmId]
-    : by === 'customer' ? [t.customer]
-    : [t.policyNo, t.appNo, tno(t), t.crmId, t.customer, t.company, t.partner];
-  return pool.some((v) => String(v || '').toLowerCase().includes(q));
-}
-
 function filterMatch(t) {
   const f = state.f;
   const dateKey = f.filterOn === 'issue' ? t.lockDate : f.filterOn === 'log' ? t.entryDate : t.entryDate;
@@ -143,9 +130,8 @@ function filterMatch(t) {
   if (f.subProduct !== 'all' && t.subProduct !== f.subProduct) return false;
   if (f.company !== 'all' && t.company !== f.company) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
-  if (f.assignUser !== 'all' && t.verifier !== f.assignUser) return false;
+  if (f.division !== 'all' && t.division !== f.division) return false;
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
-  if (f.outcome !== 'all' && t.pivcStatus !== f.outcome) return false;
   return true;
 }
 
@@ -156,7 +142,7 @@ function kpiMatch(t, key) {
 
 /* Rows after the filter card and the search box, before the KPI chip. */
 function baseRows() {
-  return scoped().filter(filterMatch).filter(searchMatch);
+  return scoped().filter(filterMatch);
 }
 function visible() {
   return baseRows().filter((t) => kpiMatch(t, state.kpi));
@@ -307,16 +293,7 @@ function filtersHTML() {
       <div class="field"><label>Status Type</label>
         <select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select>
       </div>
-      <div class="field"><label>Filter by</label>
-        <select id="f-filterBy">
-          <option value="all" ${f.filterBy === 'all' ? 'selected' : ''}>All</option>
-          <option value="ticket" ${f.filterBy === 'ticket' ? 'selected' : ''}>Ticket No / CRM</option>
-          <option value="policy" ${f.filterBy === 'policy' ? 'selected' : ''}>Policy No</option>
-          <option value="application" ${f.filterBy === 'application' ? 'selected' : ''}>Application No</option>
-          <option value="customer" ${f.filterBy === 'customer' ? 'selected' : ''}>Customer Name</option>
-        </select>
-      </div>
-      <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(state.q)}"></div>
+      <div class="field"><label>Division</label><select id="f-division">${opts(uniq('division'), f.division, 'All')}</select></div>
     </div>
     <div class="frow">
       <button class="btn primary" id="btn-search">Search</button>
@@ -997,7 +974,7 @@ document.addEventListener('click', (e) => {
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
   if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
   if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
-  if (el.id === 'btn-search') { state.q = document.getElementById('f-q').value; render(); toast('Filters applied.'); return; }
+  if (el.id === 'btn-search') { render(); toast('Filters applied.'); return; }
   if (el.id === 'btn-reset') {
     state.q = ''; state.kpi = 'all';
     state.f = Object.assign({}, BLANK_FILTERS);
@@ -1075,12 +1052,10 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const id = e.target.id;
   if (!id || !id.startsWith('f-')) return;
-  if (id === 'f-q') state.q = e.target.value;
   else if (id in state.f) state.f[id.slice(2)] = e.target.value;
   render();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.id === 'f-q') { state.q = e.target.value; render(); }
   if (e.key === 'Escape' && state.resendOpen) { state.resendOpen = false; render(); }
 });
 
