@@ -26,28 +26,22 @@ const ROLES = {
 
 const ROLE_ORDER = ['rm', 'vrm', 'region', 'compliance'];
 
-const STORE_KEY = 'pivc-phase2-demo-v3';
+const STORE_KEY = 'pivc-phase2-demo-v4';
 
-/* Board columns, in the order the product shows them. */
+/* Board columns and count strip: the PIVC status buckets, in the order the PIVC
+   dashboard shows them. */
 const STAGES = [
-  { key: 'NEW', label: 'NEW', tone: 'new' },
-  { key: 'IN PROGRESS', label: 'IN PROGRESS', tone: 'prog' },
-  { key: 'FOLLOW UP', label: 'FOLLOW UP', tone: 'follow' },
-  { key: 'RESOLVED', label: 'RESOLVED', tone: 'res' },
-  { key: 'ESCALATED', label: 'ESCALATED', tone: 'esc' },
-  { key: 'ABANDONED', label: 'ABANDONED', tone: 'aband' },
+  { key: 'Link Sent', label: 'LINK SENT', tone: 'new' },
+  { key: 'Link Resent', label: 'LINK RESENT', tone: 'new' },
+  { key: 'In Progress', label: 'IN PROGRESS', tone: 'prog' },
+  { key: 'Under Review', label: 'UNDER REVIEW', tone: 'prog' },
+  { key: 'System Verified', label: 'SYSTEM VERIFIED', tone: 'res' },
+  { key: 'Auditor Verified', label: 'AUDITOR VERIFIED', tone: 'res' },
+  { key: 'Auditor Not Verified', label: 'AUDITOR NOT VERIFIED', tone: 'esc' },
+  { key: 'Non Contactable', label: 'NON CONTACTABLE', tone: 'aband' },
 ];
 
-const KPI = [
-  { key: 'all', label: 'All' },
-  { key: 'wc', label: 'All WC' },
-  { key: 'pivc', label: 'All PIVC' },
-  { key: 'inprogress', label: 'In Progress' },
-  { key: 'review', label: 'Under Review' },
-  { key: 'verified', label: 'Verified' },
-  { key: 'escalated', label: 'Escalated' },
-  { key: 'noncontact', label: 'Non Contactable' },
-];
+const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key: s.key, label: s.label })));
 
 const BLANK_FILTERS = {
   filterOn: 'entry', from: '', to: '', subProduct: 'all', company: 'all', region: 'all',
@@ -113,17 +107,12 @@ function nowIso() {
 const PILL_TONE = {
   'Link Sent': 'amber', 'Link Resent': 'amber', 'In Progress': 'blue', 'Under Review': 'yellow',
   'System Verified': 'green', 'Auditor Verified': 'green', 'Auditor Not Verified': 'red',
-  'Non Contactable': 'slate', 'Closed - Moved to WC': 'violet',
-  'WC Pending': 'amber', 'WC Verified': 'green', 'WC Rejected': 'red', 'Moved to WC': 'violet',
+  'Non Contactable': 'slate',
   'On record': 'green', 'No waiver': 'slate', 'Waiver applied': 'violet',
 };
 function pill(status) {
   if (!status || status === '—') return `<span class="pill slate">—</span>`;
   return `<span class="pill ${PILL_TONE[status] || 'slate'}">${esc(status)}</span>`;
-}
-function verifierStatus(t) {
-  if (!t.hasPivc) return t.verifier;
-  return `${t.verifier} · PIVC`;
 }
 function role() { return ROLES[state.role]; }
 function ticketById(id) { return tickets.find((t) => t.id === id); }
@@ -157,22 +146,14 @@ function filterMatch(t) {
   if (f.company !== 'all' && t.company !== f.company) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
   if (f.assignUser !== 'all' && t.verifier !== f.assignUser) return false;
-  if (f.statusType !== 'all' && t.stage !== f.statusType) return false;
+  if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
   if (f.outcome !== 'all' && t.pivcStatus !== f.outcome) return false;
   return true;
 }
 
 function kpiMatch(t, key) {
-  switch (key) {
-    case 'wc': return !t.hasPivc;
-    case 'pivc': return t.hasPivc;
-    case 'inprogress': return ['In Progress', 'Link Sent', 'Link Resent'].includes(t.pivcStatus);
-    case 'review': return t.pivcStatus === 'Under Review';
-    case 'verified': return ['System Verified', 'Auditor Verified'].includes(t.pivcStatus);
-    case 'escalated': return t.stage === 'ESCALATED';
-    case 'noncontact': return t.pivcStatus === 'Non Contactable';
-    default: return true;
-  }
+  if (key === 'all') return true;
+  return t.pivcStatus === key;
 }
 
 /* Rows after the filter card and the search box, before the KPI chip. */
@@ -331,9 +312,6 @@ function filtersHTML() {
       <div class="field"><label>Status Type</label>
         <select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select>
       </div>
-      <div class="field"><label>Outcome</label>
-        <select id="f-outcome">${opts(['Link Sent', 'Link Resent', 'In Progress', 'Under Review', 'System Verified', 'Auditor Verified', 'Auditor Not Verified', 'Non Contactable', 'Closed - Moved to WC', 'WC Pending', 'WC Verified', 'WC Rejected'], f.outcome, 'Select Outcome')}</select>
-      </div>
       <div class="field"><label>Filter by</label>
         <select id="f-filterBy">
           <option value="all" ${f.filterBy === 'all' ? 'selected' : ''}>All</option>
@@ -365,8 +343,8 @@ function kpiHTML() {
 
 /* ---------- board ---------- */
 function cardHTML(t) {
-  const canResend = role().rights.resend && t.hasPivc;
-  const stage = STAGES.find((s) => s.key === t.stage) || STAGES[0];
+  const canResend = role().rights.resend;
+  const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[7];
   return `
   <article class="tcard tone-${stage.tone}" data-open="${esc(t.id)}">
     <div class="tc-top">
@@ -384,12 +362,12 @@ function cardHTML(t) {
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
       <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
-    <div class="tc-pill">${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
+    <div class="tc-pill">${pill(t.pivcStatus)}</div>
     <div class="tc-actions">
       <button class="btn small primary" data-open="${esc(t.id)}">Open</button>
       ${canResend ? `<button class="btn small ghost" data-resend="${esc(t.id)}">${ICON.send} Resend link</button>` : ''}
     </div>
-    <div class="tc-foot">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))} <span class="dot">·</span> ${t.hasPivc ? 'PIVC' : 'WC'}</div>
+    <div class="tc-foot">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))} <span class="dot">·</span> PIVC</div>
   </article>`;
 }
 
@@ -397,7 +375,7 @@ function boardHTML() {
   const rows = visible();
   return `<div class="board">
     ${STAGES.map((s) => {
-      const items = rows.filter((t) => t.stage === s.key);
+      const items = rows.filter((t) => t.pivcStatus === s.key);
       return `<section class="col tone-${s.tone}">
         <div class="col-head"><span class="cname">${esc(s.label)}</span><span class="cnt">${items.length}</span></div>
         <div class="col-body">${items.length ? items.map(cardHTML).join('') : `<div class="noitems">No tickets</div>`}</div>
@@ -428,9 +406,7 @@ function listHTML() {
           <th>Customer</th>
           <th>Company</th>
           <th>Sub product</th>
-          <th>WC status</th>
           <th>PIVC status</th>
-          <th>Status type</th>
           <th>Allocated to</th>
         </tr></thead>
         <tbody>${rows
@@ -445,9 +421,7 @@ function listHTML() {
             <td><span class="cust">${esc(t.customer)}</span><div class="sub">${esc(t.region)}</div></td>
             <td>${esc(t.company)}</td>
             <td>${esc(t.subProduct)}<div class="sub">${esc(t.product)}</div></td>
-            <td>${pill(t.wcStatus)}</td>
-            <td>${t.hasPivc ? pill(t.pivcStatus) : `<span class="pill slate">—</span>`}</td>
-            <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.stage) || STAGES[0]).tone}">${esc(t.stage)}</span></td>
+            <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.pivcStatus) || STAGES[7]).tone}">${esc(t.pivcStatus)}</span></td>
             <td>Verifier<div class="sub">auto</div></td>
           </tr>`)
           .join('')}</tbody>
@@ -504,8 +478,8 @@ function extra(t) {
   const ome = 'OME' + (11899156 - n * 137);
   const city = CITIES[n % CITIES.length];
   const regionShort = String(t.region || '').split('-')[0].trim();
-  const verified = ['Auditor Verified', 'System Verified', 'WC Verified'].indexOf(t.pivcStatus) >= 0 || t.wcStatus === 'WC Verified';
-  const notVerified = t.pivcStatus === 'Auditor Not Verified' || t.wcStatus === 'WC Rejected';
+  const verified = ['Auditor Verified', 'System Verified'].indexOf(t.pivcStatus) >= 0;
+  const notVerified = t.pivcStatus === 'Auditor Not Verified';
   const lifeSame = n % 3 !== 0;
   const x = {
     ome,
@@ -552,7 +526,7 @@ function extra(t) {
     pospMail: slug + '.posp@gmail.com',
     verified,
     notVerified,
-    calls: t.hasPivc ? (n % 3) : 0,
+    calls: n % 3,
     link: `https://pivc.probusinsurance.com/pivc/${ome}POL${String(29148 + n * 7)}`,
     opened: verified ? '1 time' : '—',
     failedLogins: verified ? 0 : n % 2,
@@ -657,7 +631,7 @@ function detailHTML(t) {
     <div class="dhrow">
       <div style="min-width:0">
         <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
-        <div class="dhname">${esc(t.customer.toUpperCase())} ${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
+        <div class="dhname">${esc(t.customer.toUpperCase())} ${pill(t.pivcStatus)}</div>
         <div class="dhmeta">
           <span class="mono">${esc(x.ome)}</span><span class="sep">·</span>
           <span>${esc(t.company.toUpperCase())}</span><span class="sep">·</span>
@@ -678,10 +652,8 @@ function detailHTML(t) {
         <span class="cochip"><b>${esc(t.company.split(' ').map((w) => w[0]).join('').slice(0, 2))}</b>${esc(t.company)}</span>
         ${
           ro
-            ? `<button class="btn danger" disabled>Reset &amp; new link</button>
-               <button class="btn ghost" disabled>Move to WC</button>`
-            : `<button class="btn danger" id="btn-resend-top">Reset &amp; new link</button>
-               <button class="btn ghost" data-inert="Move to WC">Move to WC</button>`
+            ? `<button class="btn danger" disabled>Reset &amp; new link</button>`
+            : `<button class="btn danger" id="btn-resend-top">Reset &amp; new link</button>`
         }
         ${canDl ? `<button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
@@ -689,7 +661,6 @@ function detailHTML(t) {
     <div class="dhassign">
       Assigned to <span class="assignbox">Verifier</span>
       <span class="tiny muted">by System (round-robin) · ${esc(fmtDateTime(t.entryDate))}</span>
-      ${t.hasPivc ? '' : `<span class="pill slate" style="margin-left:8px">WC ticket · no PIVC case</span>`}
     </div>
   </div>`;
 
@@ -697,13 +668,13 @@ function detailHTML(t) {
   const disp = `<div class="card">
     <div class="card-body">
       <div class="sect">Caller disposition – PIVC status</div>
-      <div class="nowline">Now: <b>${esc(t.hasPivc ? t.pivcStatus : '—')}</b>. The new status and the reason are sent to the portal and mailed to the RM / POSP.</div>
+      <div class="nowline">Now: <b>${esc(t.pivcStatus)}</b>. The new status and the reason are sent to the portal and mailed to the RM / POSP.</div>
       <div class="radios">
         <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Verified" ${ro ? 'disabled' : ''}> Verified</label>
         <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Not Verified" ${ro ? 'disabled' : ''}> Not Verified</label>
         <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Non Contactable" ${ro ? 'disabled' : ''}> Non Contactable</label>
       </div>
-      <textarea id="disp-reason" class="dispbox" ${ro ? 'disabled' : ''} placeholder="Reason (e.g. another person is in the video / corrections confirmed with the insurer)">${t.hasPivc ? esc((((t.remarks.filter((m) => m.role === 'caller' && m.kind === 'system').slice(-1)[0] || {}).text) || '').replace(/^Marked [^.]+\.\s*Reason:\s*/i, '')) : ''}</textarea>
+      <textarea id="disp-reason" class="dispbox" ${ro ? 'disabled' : ''} placeholder="Reason (e.g. another person is in the video / corrections confirmed with the insurer)">${esc((((t.remarks.filter((m) => m.role === 'caller' && m.kind === 'system').slice(-1)[0] || {}).text) || '').replace(/^Marked [^.]+\.\s*Reason:\s*/i, ''))}</textarea>
       <div class="flex mt8">
         ${ro
           ? `<button class="btn primary" disabled>Save status &amp; send mail</button>
@@ -912,7 +883,7 @@ function detailHTML(t) {
       <div class="pr"><span class="pk">Proposal document</span><span class="pv">ProposalProof_${esc(x.ome)}.pdf · 42 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('proposal')}</span></div>
       <div class="pr"><span class="pk">Policy document</span><span class="pv">${x.verified ? `Policy_${esc(t.policyNo)}.pdf · 186 KB · received ${esc(fmtDateTime(t.linkSentAt))} ${dlOrLock('policy document')}` : 'Not received'}</span></div>
       <div class="pr"><span class="pk">Policy illustration</span><span class="pv">Illustration_${esc(x.ome)}.pdf · 2,720 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('illustration')}</span></div>
-      <div class="pr"><span class="pk">Status for the portal</span><span class="pv">${esc(t.hasPivc ? t.pivcStatus : '—')} · sending ON</span></div>
+      <div class="pr"><span class="pk">Status for the portal</span><span class="pv">${esc(t.pivcStatus)} · sending ON</span></div>
       <table class="tbl mt8">
         <thead><tr><th>Queued</th><th>State</th><th>Code</th><th>Tries</th><th>Note</th></tr></thead>
         <tbody>
@@ -1118,10 +1089,8 @@ document.addEventListener('click', (e) => {
     if (text.length < 8) { toast('Write the reason before saving (at least a few words).'); box.focus(); return; }
     const t = ticketById(state.id);
     const map = { Verified: 'Auditor Verified', 'Not Verified': 'Auditor Not Verified', 'Non Contactable': 'Non Contactable' };
-    const stageMap = { Verified: 'RESOLVED', 'Not Verified': 'IN PROGRESS', 'Non Contactable': 'FOLLOW UP' };
     const at = nowIso();
     t.pivcStatus = map[picked.value];
-    t.stage = stageMap[picked.value];
     t.remarks.push({ at, by: role().person, role: role().label, kind: 'system', tag: 'Status change', text: `Marked ${picked.value}. Reason: ${text}` });
     save(); render();
     toast('Status saved. The reason is in the remark log and the mail to the RM / POSP is queued.');

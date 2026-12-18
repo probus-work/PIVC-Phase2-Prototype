@@ -420,8 +420,8 @@ audio { width: 100%; height: 34px; margin-top: 4px; }
 
 /* board */
 .board {
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px;
-  overflow-x: auto; padding-bottom: 6px; align-items: start;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+  padding-bottom: 6px; align-items: start;
 }
 .col { min-width: 0; display: flex; flex-direction: column; }
 .col-head {
