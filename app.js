@@ -193,11 +193,8 @@ const ICON = {
 const NAV = [
   { label: 'Dashboards', icon: 'grid' },
   { label: 'RFQ 2.0', icon: 'grid', badge: 'NEW' },
-  { label: 'Welcome Call', icon: 'phone', open: true, children: [
+  { label: 'PIVC', icon: 'phone', open: true, children: [
       { label: 'Tickets', active: true },
-      { label: 'Scheduled Tickets' },
-      { label: 'Caller Mapping' },
-      { label: 'Email Verification' },
     ] },
   { label: 'Policy Search', icon: 'search' },
   { label: 'Content', icon: 'doc' },
@@ -243,7 +240,7 @@ function topbarHTML() {
   return `
   <header class="topbar">
     <button class="hamb" id="btn-rail" title="Show or hide the menu">${ICON.menu}</button>
-    <div class="page-title">${esc(r.title)}</div>
+    <div class="page-title">PIVC Dashboard</div>
     <span class="spacer"></span>
     <div class="demo-switch" title="Demo only: switch whose eyes you are looking through. Not in the product.">
       <span class="lbl">Demo view</span>
@@ -385,53 +382,6 @@ function boardHTML() {
 }
 
 /* ---------- list view (same rows, dense table) ---------- */
-function listHTML() {
-  const rows = visible();
-  const canDl = role().rights.download;
-  return `
-  <div class="card">
-    <div class="card-head">
-      <div class="card-title">Tickets</div>
-      <span class="spacer"></span>
-      <span class="muted tiny">${rows.length} row${rows.length === 1 ? '' : 's'}</span>
-    </div>
-    ${
-      rows.length
-        ? `<div class="tablewrap"><table class="grid">
-        <thead><tr>
-          <th style="width:56px">Action</th>
-          <th>Ticket no</th>
-          <th>CRM id</th>
-          <th>Policy no</th>
-          <th>Customer</th>
-          <th>Company</th>
-          <th>Sub product</th>
-          <th>PIVC status</th>
-          <th>Allocated to</th>
-        </tr></thead>
-        <tbody>${rows
-          .map((t) => `<tr data-row="${esc(t.id)}">
-            <td><div class="rowacts">
-              <button class="icon-btn" data-open="${esc(t.id)}" title="Open ticket">${ICON.eye}</button>
-              ${canDl ? `<button class="icon-btn" data-dl="${esc(t.id)}" title="Download case">${ICON.dl}</button>` : ''}
-            </div></td>
-            <td class="mono">${esc(tno(t))}</td>
-            <td class="mono mut">${esc(t.crmId || '—')}</td>
-            <td class="mono">${esc(t.policyNo)}<div class="sub">${esc(t.appNo)}</div></td>
-            <td><span class="cust">${esc(t.customer)}</span><div class="sub">${esc(t.region)}</div></td>
-            <td>${esc(t.company)}</td>
-            <td>${esc(t.subProduct)}<div class="sub">${esc(t.product)}</div></td>
-            <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.pivcStatus) || STAGES[7]).tone}">${esc(t.pivcStatus)}</span></td>
-            <td>Verifier<div class="sub">auto</div></td>
-          </tr>`)
-          .join('')}</tbody>
-      </table></div>`
-        : `<div class="empty">No tickets match these filters.</div>`
-    }
-  </div>`;
-}
-
-/* ---------- per ticket case data (sample, invented, stable per ticket) ---------- */
 const FIRST = ['Suresh', 'Meena', 'Rakesh', 'Anita', 'Vijay', 'Pooja', 'Nitin', 'Kavita', 'Ashok', 'Rekha', 'Sameer', 'Divya'];
 const REL = ['Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'];
 const OCC = ['Self employed', 'Salaried - private', 'Business owner', 'Salaried - government', 'Retired'];
@@ -478,8 +428,8 @@ function extra(t) {
   const ome = 'OME' + (11899156 - n * 137);
   const city = CITIES[n % CITIES.length];
   const regionShort = String(t.region || '').split('-')[0].trim();
-  const verified = ['Auditor Verified', 'System Verified'].indexOf(t.pivcStatus) >= 0;
-  const notVerified = t.pivcStatus === 'Auditor Not Verified';
+  const verified = ['Auditor Verified', 'System Verified', 'WC Verified'].indexOf(t.pivcStatus) >= 0 || t.wcStatus === 'WC Verified';
+  const notVerified = t.pivcStatus === 'Auditor Not Verified' || t.wcStatus === 'WC Rejected';
   const lifeSame = n % 3 !== 0;
   const x = {
     ome,
@@ -526,7 +476,7 @@ function extra(t) {
     pospMail: slug + '.posp@gmail.com',
     verified,
     notVerified,
-    calls: n % 3,
+    calls: t.hasPivc ? (n % 3) : 0,
     link: `https://pivc.probusinsurance.com/pivc/${ome}POL${String(29148 + n * 7)}`,
     opened: verified ? '1 time' : '—',
     failedLogins: verified ? 0 : n % 2,
@@ -995,18 +945,10 @@ function render() {
         ${
           detail
             ? `${rolebarHTML()}${detailHTML(detail)}`
-            : `<div class="crumb"><span>Welcome Call Life</span>${ICON.chev}<b>Tickets</b></div>
+            : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b></div>
                ${rolebarHTML()}
                ${filtersHTML()}
-               <div class="viewbar">
-                 <div class="seg2">
-                   <button class="${state.view === 'board' ? 'on' : ''}" data-viewmode="board">Board</button>
-                   <button class="${state.view === 'list' ? 'on' : ''}" data-viewmode="list">List</button>
-                 </div>
-                 <span class="spacer"></span>
-                 <span class="tiny muted">Board and list show the same tickets. Open a card or a row for the full case.</span>
-               </div>
-               ${state.view === 'list' ? listHTML() : boardHTML()}`
+               ${boardHTML()}`
         }
         <div class="footer-note">
           <span class="samplebadge">Sample data</span>
@@ -1048,11 +990,10 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-kpi],[data-viewmode],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata,#btn-save-disp,#btn-save-note,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-kpi],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata,#btn-save-disp,#btn-save-note,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.kpi) { state.kpi = el.dataset.kpi; render(); return; }
-  if (el.dataset.viewmode) { state.view = el.dataset.viewmode; state.id = null; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
   if (el.dataset.resend) { state.id = el.dataset.resend; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
