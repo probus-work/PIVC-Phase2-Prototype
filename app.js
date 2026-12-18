@@ -2,41 +2,67 @@
 
 const ROLES = {
   rm: {
-    key: 'rm', label: 'RM', person: 'Rohit Menon', initials: 'RM',
+    key: 'rm', label: 'RM', person: 'Rohit Menon', initials: 'RM', title: 'RM Dashboard',
     rights: { remark: true, resend: true, download: true },
-    line: 'Can open any PIVC case, add remarks and resend the link (with a reason).',
+    line: 'Can open any ticket, add remarks and resend the link (reason required).',
   },
   vrm: {
-    key: 'vrm', label: 'VRM', person: 'Kavita Bhatia', initials: 'KB',
+    key: 'vrm', label: 'VRM', person: 'Kavita Bhatia', initials: 'KB', title: 'VRM Dashboard',
     rights: { remark: true, resend: true, download: true },
     line: 'Same rights as the RM: remarks and resend, with the reason saved against the resend.',
   },
   region: {
-    key: 'region', label: 'Region Admin', person: 'Sandeep Kulkarni', initials: 'SK',
+    key: 'region', label: 'Region Admin', person: 'Sandeep Kulkarni', initials: 'SK', title: 'Region Admin Dashboard',
     region: 'West - 2',
     rights: { remark: true, resend: true, download: true },
-    line: 'Same screen as RM and VRM, limited to West - 2 cases.',
+    line: 'Same board as RM and VRM, limited to West - 2 tickets.',
   },
   compliance: {
-    key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS',
+    key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS', title: 'Compliance Dashboard',
     rights: { remark: false, resend: false, download: true },
-    line: 'Read only: open a case, see what the customer updated, play and download the recording. No remark, no resend, no edit or delete.',
+    line: 'Read only: open a ticket, see what the customer updated, play and download the recording. No remark, resend, edit or delete.',
   },
 };
 
 const ROLE_ORDER = ['rm', 'vrm', 'region', 'compliance'];
 
-const STORE_KEY = 'pivc-phase2-demo-v2';
+const STORE_KEY = 'pivc-phase2-demo-v3';
+
+/* Board columns, in the order the product shows them. */
+const STAGES = [
+  { key: 'NEW', label: 'NEW', tone: 'new' },
+  { key: 'IN PROGRESS', label: 'IN PROGRESS', tone: 'prog' },
+  { key: 'FOLLOW UP', label: 'FOLLOW UP', tone: 'follow' },
+  { key: 'RESOLVED', label: 'RESOLVED', tone: 'res' },
+  { key: 'ESCALATED', label: 'ESCALATED', tone: 'esc' },
+  { key: 'ABANDONED', label: 'ABANDONED', tone: 'aband' },
+];
+
+const KPI = [
+  { key: 'all', label: 'All' },
+  { key: 'wc', label: 'All WC' },
+  { key: 'pivc', label: 'All PIVC' },
+  { key: 'inprogress', label: 'In Progress' },
+  { key: 'review', label: 'Under Review' },
+  { key: 'verified', label: 'Verified' },
+  { key: 'escalated', label: 'Escalated' },
+  { key: 'noncontact', label: 'Non Contactable' },
+];
+
+const BLANK_FILTERS = {
+  filterOn: 'entry', from: '', to: '', subProduct: 'all', company: 'all', region: 'all',
+  assignUser: 'all', statusType: 'all', outcome: 'all', filterBy: 'all',
+};
 
 const state = {
   role: 'rm',
-  tab: 'pivc',
-  view: 'list',
+  view: 'board',
   id: null,
-  quick: 'all',
+  kpi: 'all',
   q: '',
-  f: { filterOn: 'entry', from: '', to: '', product: 'all', company: 'all', region: 'all' },
+  f: Object.assign({}, BLANK_FILTERS),
   resendOpen: false,
+  rail: true,
 };
 
 let tickets = load();
@@ -54,145 +80,180 @@ function save() {
 function resetData() {
   tickets = JSON.parse(JSON.stringify(SAMPLE_TICKETS));
   save();
-  state.view = 'list'; state.id = null; state.quick = 'all'; state.q = '';
-  state.f = { filterOn: 'entry', from: '', to: '', product: 'all', company: 'all', region: 'all' };
+  state.view = 'board'; state.id = null; state.kpi = 'all'; state.q = '';
+  state.f = Object.assign({}, BLANK_FILTERS);
   render();
   toast('Sample data reset.');
 }
 
-/* ---------- helpers ---------- */
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
 
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 function fmtDate(iso) {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d)) return iso;
-  const mon = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
-  return `${pad(d.getDate())} ${mon} ${d.getFullYear()}`;
+  const [y, m, d] = String(iso).slice(0, 10).split('-');
+  return `${d}-${MON[Number(m) - 1]}-${y}`;
 }
 function fmtDateTime(iso) {
   if (!iso) return '—';
-  const d = new Date(iso);
-  if (isNaN(d)) return iso;
-  let h = d.getHours(); const ampm = h >= 12 ? 'pm' : 'am'; h = h % 12 || 12;
-  return `${fmtDate(iso)}, ${pad(h)}:${pad(d.getMinutes())} ${ampm}`;
+  const [date, time = '00:00'] = String(iso).split('T');
+  const [hh, mm] = time.split(':');
+  const h = Number(hh);
+  const ap = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${fmtDate(date)} ${pad(h12)}:${mm} ${ap}`;
 }
 function nowIso() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+const PILL_TONE = {
+  'Link Sent': 'amber', 'Link Resent': 'amber', 'In Progress': 'blue', 'Under Review': 'yellow',
+  'System Verified': 'green', 'Auditor Verified': 'green', 'Auditor Not Verified': 'red',
+  'Non Contactable': 'slate', 'Closed - Moved to WC': 'violet',
+  'WC Pending': 'amber', 'WC Verified': 'green', 'WC Rejected': 'red', 'Moved to WC': 'violet',
+  'On record': 'green', 'No waiver': 'slate', 'Waiver applied': 'violet',
+};
 function pill(status) {
-  const cls = STATUS_STYLE[status] || 'slate';
-  return `<span class="pill ${cls}">${esc(status)}</span>`;
+  if (!status || status === '—') return `<span class="pill slate">—</span>`;
+  return `<span class="pill ${PILL_TONE[status] || 'slate'}">${esc(status)}</span>`;
 }
 function verifierStatus(t) {
-  if (t.wcStatus === 'WC Verified' || t.wcStatus === 'Moved to WC') return 'Verified';
-  if (t.wcStatus === 'WC Rejected') return 'Rejected';
-  return 'Pending';
+  if (!t.hasPivc) return t.verifier;
+  return `${t.verifier} · PIVC`;
 }
 function role() { return ROLES[state.role]; }
 function ticketById(id) { return tickets.find((t) => t.id === id); }
+function tno(t) { return t.ticketNo || t.id; }
 
-/* scope: region admin sees only their region */
+/* Region Admin sees only their region. RM, VRM and Compliance see everything. */
 function scoped() {
   const r = role();
-  return tickets.filter((t) => (r.region ? t.region === r.region : true));
+  return r.region ? tickets.filter((t) => t.region === r.region) : tickets.slice();
 }
-function pivcTickets() { return scoped().filter((t) => t.hasPivc); }
 
-function quickMatch(t) {
-  const q = state.quick;
-  if (q === 'all') return true;
-  if (q === 'verified') return t.pivcStatus === 'System Verified' || t.pivcStatus === 'Auditor Verified';
-  if (q === 'sent') return t.pivcStatus === 'Link Sent' || t.pivcStatus === 'Link Resent';
-  if (q === 'review') return t.pivcStatus === 'Under Review';
-  if (q === 'notverified') return t.pivcStatus === 'Auditor Not Verified';
-  if (q === 'noncontact') return t.pivcStatus === 'Non Contactable';
-  return true;
-}
 function searchMatch(t) {
   const q = state.q.trim().toLowerCase();
   if (!q) return true;
-  return [t.policyNo, t.appNo, t.customer, t.id].join(' ').toLowerCase().includes(q);
-}
-function filterMatch(t) {
-  const f = state.f;
-  if (f.product !== 'all' && t.product !== f.product) return false;
-  if (f.company !== 'all' && t.company !== f.company) return false;
-  if (f.region !== 'all' && t.region !== f.region) return false;
-  const dateOf = f.filterOn === 'log' ? t.lockDate : t.entryDate;
-  if (f.from && dateOf < f.from) return false;
-  if (f.to && dateOf > f.to) return false;
-  return true;
-}
-function visibleRows() {
-  const base = state.tab === 'pivc' ? pivcTickets() : scoped();
-  return base.filter((t) => (state.tab === 'pivc' ? quickMatch(t) : true)).filter(searchMatch).filter(filterMatch);
-}
-function quickCounts() {
-  const list = pivcTickets().filter(searchMatch).filter(filterMatch);
-  const c = (fn) => list.filter(fn).length;
-  return {
-    all: list.length,
-    sent: c((t) => t.pivcStatus === 'Link Sent' || t.pivcStatus === 'Link Resent'),
-    review: c((t) => t.pivcStatus === 'Under Review'),
-    verified: c((t) => t.pivcStatus === 'System Verified' || t.pivcStatus === 'Auditor Verified'),
-    notverified: c((t) => t.pivcStatus === 'Auditor Not Verified'),
-    noncontact: c((t) => t.pivcStatus === 'Non Contactable'),
-  };
+  const by = state.f.filterBy;
+  const pool =
+    by === 'policy' ? [t.policyNo]
+    : by === 'application' ? [t.appNo]
+    : by === 'ticket' ? [tno(t), t.crmId]
+    : by === 'customer' ? [t.customer]
+    : [t.policyNo, t.appNo, tno(t), t.crmId, t.customer, t.company, t.partner];
+  return pool.some((v) => String(v || '').toLowerCase().includes(q));
 }
 
-/* ---------- icons ---------- */
+function filterMatch(t) {
+  const f = state.f;
+  const dateKey = f.filterOn === 'issue' ? t.lockDate : f.filterOn === 'log' ? t.entryDate : t.entryDate;
+  if (f.from && String(dateKey) < f.from) return false;
+  if (f.to && String(dateKey) > f.to) return false;
+  if (f.subProduct !== 'all' && t.subProduct !== f.subProduct) return false;
+  if (f.company !== 'all' && t.company !== f.company) return false;
+  if (f.region !== 'all' && t.region !== f.region) return false;
+  if (f.assignUser !== 'all' && t.verifier !== f.assignUser) return false;
+  if (f.statusType !== 'all' && t.stage !== f.statusType) return false;
+  if (f.outcome !== 'all' && t.pivcStatus !== f.outcome) return false;
+  return true;
+}
+
+function kpiMatch(t, key) {
+  switch (key) {
+    case 'wc': return !t.hasPivc;
+    case 'pivc': return t.hasPivc;
+    case 'inprogress': return ['In Progress', 'Link Sent', 'Link Resent'].includes(t.pivcStatus);
+    case 'review': return t.pivcStatus === 'Under Review';
+    case 'verified': return ['System Verified', 'Auditor Verified'].includes(t.pivcStatus);
+    case 'escalated': return t.stage === 'ESCALATED';
+    case 'noncontact': return t.pivcStatus === 'Non Contactable';
+    default: return true;
+  }
+}
+
+/* Rows after the filter card and the search box, before the KPI chip. */
+function baseRows() {
+  return scoped().filter(filterMatch).filter(searchMatch);
+}
+function visible() {
+  return baseRows().filter((t) => kpiMatch(t, state.kpi));
+}
+function kpiCounts() {
+  const rows = baseRows();
+  const out = {};
+  KPI.forEach((k) => { out[k.key] = rows.filter((t) => kpiMatch(t, k.key)).length; });
+  return out;
+}
+
 const ICON = {
   eye: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
   dl: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>',
   bell: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>',
-  gear: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  help: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1 1-1.1 1.8v.3"/><path d="M12 17.2h.01"/></svg>',
+  menu: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h16"/></svg>',
   send: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
   back: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>',
   lock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+  copy: '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+  doc: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></svg>',
+  grid: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  phone: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  chat: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.5 9.5 0 0 1-3.8-.8L3 21l1.9-5.1a8.4 8.4 0 0 1-.9-3.9 8.4 8.4 0 0 1 8.5-8.4 8.4 8.4 0 0 1 8.5 8z"/></svg>',
+  chev: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>',
+  caret: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
 };
 
 /* ---------- shell ---------- */
+const NAV = [
+  { label: 'Dashboards', icon: 'grid' },
+  { label: 'RFQ 2.0', icon: 'grid', badge: 'NEW' },
+  { label: 'Welcome Call', icon: 'phone', open: true, children: [
+      { label: 'Tickets', active: true },
+      { label: 'Scheduled Tickets' },
+      { label: 'Caller Mapping' },
+      { label: 'Email Verification' },
+    ] },
+  { label: 'Policy Search', icon: 'search' },
+  { label: 'Content', icon: 'doc' },
+  { label: 'Approval Report', icon: 'doc' },
+  { label: 'New Policy', icon: 'doc' },
+  { label: 'WhatsApp Support', icon: 'chat' },
+  { label: 'Claims', icon: 'doc', badge: 'NEW' },
+  { label: 'Help Desk', icon: 'doc', chev: true },
+  { label: 'Payout Grid', icon: 'doc' },
+  { label: 'Payout Management', icon: 'doc' },
+  { label: 'Partner Management', icon: 'doc' },
+  { label: 'Offline Report', icon: 'doc' },
+];
+
 function railHTML() {
-  const pCount = pivcTickets().length;
-  const wcCount = scoped().length;
   return `
-  <aside class="rail">
-    <div class="rail-toggle">
-      <button class="${state.tab === 'wc' ? 'on' : ''}" data-tab="wc">WC Tickets</button>
-      <button class="${state.tab === 'pivc' ? 'on' : ''}" data-tab="pivc">PIVC Tickets</button>
+  <aside class="rail ${state.rail ? '' : 'collapsed'}">
+    <div class="logo">
+      <div class="logo-mark">P</div>
+      <div class="logo-word">Probus</div>
     </div>
-    <div class="rail-group">
-      <button class="rail-item ${state.tab === 'wc' ? 'active' : ''}" data-tab="wc"><span class="dot"></span>WC Tickets<span class="rail-count">${wcCount}</span></button>
-      <button class="rail-item ${state.tab === 'pivc' ? 'active' : ''}" data-tab="pivc"><span class="dot"></span>PIVC Tickets<span class="rail-count">${pCount}</span></button>
-      <button class="rail-item" data-inert="Dashboard"><span class="dot"></span>Dashboard</button>
-    </div>
-    <div class="rail-group">
-      <div class="rail-head">Reports</div>
-      <button class="rail-item active"><span class="dot"></span>Offline Report / MIS</button>
-      <button class="rail-item" data-inert="Description Report"><span class="dot"></span>Description Report</button>
-      <button class="rail-item" data-inert="Leads Agent"><span class="dot"></span>Leads Agent</button>
-      <button class="rail-item" data-inert="Officer"><span class="dot"></span>Officer</button>
-    </div>
-    <div class="rail-group">
-      <div class="rail-head">Policies</div>
-      <button class="rail-item" data-inert="Add Motor Policy"><span class="dot"></span>Add Motor Policy</button>
-      <button class="rail-item" data-inert="Add Travel Policy"><span class="dot"></span>Add Travel Policy</button>
-      <button class="rail-item" data-inert="Add Health Policy"><span class="dot"></span>Add Health Policy</button>
-      <button class="rail-item" data-inert="Add Life Policy"><span class="dot"></span>Add Life Policy</button>
-      <button class="rail-item" data-inert="Add SME Policy"><span class="dot"></span>Add SME Policy</button>
-      <button class="rail-item" data-inert="All Product"><span class="dot"></span>All Product</button>
-    </div>
-    <div class="rail-group">
-      <div class="rail-head">Finance</div>
-      <button class="rail-item" data-inert="Early Payout Requests"><span class="dot"></span>Early Payout Requests</button>
-      <button class="rail-item" data-inert="Payment Process"><span class="dot"></span>Payment Process</button>
-      <button class="rail-item" data-inert="Reversal Report"><span class="dot"></span>Reversal Report</button>
-      <button class="rail-item" data-inert="POS"><span class="dot"></span>POS</button>
-      <button class="rail-item" data-inert="Premium Report"><span class="dot"></span>Premium Report</button>
-    </div>
+    <nav class="nav">
+      ${NAV.map((item) => {
+        if (item.children) {
+          return `<div class="navgroup">
+            <div class="navitem parent">${ICON[item.icon]}<span class="lbl">${esc(item.label)}</span><span class="spacer"></span>${ICON.caret}</div>
+            ${item.children
+              .map((c) => `<button class="navsub ${c.active ? 'active' : ''}" ${c.active ? '' : `data-inert="${esc(c.label)}"`}>${esc(c.label)}</button>`)
+              .join('')}
+          </div>`;
+        }
+        return `<button class="navitem" data-inert="${esc(item.label)}">
+          ${ICON[item.icon]}<span class="lbl">${esc(item.label)}</span><span class="spacer"></span>
+          ${item.badge ? `<span class="navbadge">${esc(item.badge)}</span>` : ''}${item.chev ? ICON.chev : ''}
+        </button>`;
+      }).join('')}
+    </nav>
   </aside>`;
 }
 
@@ -200,31 +261,23 @@ function topbarHTML() {
   const r = role();
   return `
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark">P</div>
-      <div>
-        <div class="brand-name">Probus</div>
-        <div class="brand-sub">Insurance</div>
-      </div>
-    </div>
-    <div class="page-title">Admin Dashboard</div>
-    <div class="topbar-spacer"></div>
-    <div class="demo-switch" title="Demo only: change whose eyes you are looking through">
+    <button class="hamb" id="btn-rail" title="Show or hide the menu">${ICON.menu}</button>
+    <div class="page-title">${esc(r.title)}</div>
+    <span class="spacer"></span>
+    <div class="demo-switch" title="Demo only: switch whose eyes you are looking through. Not in the product.">
       <span class="lbl">Demo view</span>
       <select id="roleswitch">
         ${ROLE_ORDER.map((k) => `<option value="${k}" ${k === state.role ? 'selected' : ''}>${ROLES[k].label}</option>`).join('')}
       </select>
     </div>
-    <div class="top-actions">
-      <button class="icon-btn" data-inert="Notifications">${ICON.bell}</button>
-      <div class="user-chip">
-        <div class="avatar">${esc(r.initials)}</div>
-        <div>
-          <div class="user-name">${esc(r.person)}</div>
-          <div class="user-role">${esc(r.label)}</div>
-        </div>
+    <button class="icon-btn" data-inert="Notifications">${ICON.bell}</button>
+    <button class="icon-btn" data-inert="Help">${ICON.help}</button>
+    <div class="user-chip">
+      <div class="avatar">${esc(r.initials)}</div>
+      <div>
+        <div class="user-name">${esc(r.person)}</div>
+        <div class="user-role">${esc(r.label)}</div>
       </div>
-      <button class="icon-btn" data-inert="Settings">${ICON.gear}</button>
     </div>
   </header>`;
 }
@@ -235,173 +288,185 @@ function rolebarHTML() {
   return `
   <div class="rolebar">
     <span class="tag ${ro ? 'ro' : ''}">Viewing as ${esc(r.label)}</span>
-    <span><b>${esc(r.person)}</b> — ${esc(r.line)}</span>
+    <span class="rline"><b>${esc(r.person)}</b> — ${esc(r.line)}</span>
     <span class="spacer"></span>
     <span class="samplebadge">Sample data</span>
   </div>`;
 }
 
-/* ---------- list view ---------- */
+/* ---------- filter card ---------- */
+function opts(list, cur, allLabel) {
+  const head = allLabel ? `<option value="all" ${cur === 'all' ? 'selected' : ''}>${esc(allLabel)}</option>` : '';
+  return head + list.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
+}
+
 function filtersHTML() {
-  const companies = [...new Set(tickets.map((t) => t.company))];
-  const products = [...new Set(tickets.map((t) => t.product))];
-  const regions = [...new Set(tickets.map((t) => t.region))];
-  const sel = (opts, cur, name) =>
-    opts.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
+  const rows = scoped();
+  const uniq = (k) => [...new Set(rows.map((t) => t[k]).filter(Boolean))];
+  const f = state.f;
+  return `
+  <div class="card fcard">
+    <div class="fgrid">
+      <div class="field"><label>Filter On</label>
+        <select id="f-filterOn">
+          <option value="entry" ${f.filterOn === 'entry' ? 'selected' : ''}>Entry Date</option>
+          <option value="issue" ${f.filterOn === 'issue' ? 'selected' : ''}>Issue Date</option>
+          <option value="log" ${f.filterOn === 'log' ? 'selected' : ''}>Log Date</option>
+        </select>
+      </div>
+      <div class="field"><label>From Date - To Date</label>
+        <div class="daterange">
+          <input type="date" id="f-from" value="${esc(f.from)}">
+          <span class="dash">to</span>
+          <input type="date" id="f-to" value="${esc(f.to)}">
+        </div>
+      </div>
+      <div class="field"><label>Sub-Product</label><select id="f-subProduct">${opts(uniq('subProduct'), f.subProduct, 'All')}</select></div>
+      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
+      <div class="field"><label>Region</label>${
+        role().region
+          ? `<select id="f-region" disabled title="Region Admin only sees their own region"><option>${esc(role().region)}</option></select>`
+          : `<select id="f-region">${opts(uniq('region'), f.region, 'All')}</select>`
+      }</div>
+      <div class="field"><label>Assign User</label><select id="f-assignUser">${opts(uniq('verifier'), f.assignUser, 'All')}</select></div>
+      <div class="field"><label>Status Type</label>
+        <select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select>
+      </div>
+      <div class="field"><label>Outcome</label>
+        <select id="f-outcome">${opts(['Link Sent', 'Link Resent', 'In Progress', 'Under Review', 'System Verified', 'Auditor Verified', 'Auditor Not Verified', 'Non Contactable', 'Closed - Moved to WC', 'WC Pending', 'WC Verified', 'WC Rejected'], f.outcome, 'Select Outcome')}</select>
+      </div>
+      <div class="field"><label>Filter by</label>
+        <select id="f-filterBy">
+          <option value="all" ${f.filterBy === 'all' ? 'selected' : ''}>All</option>
+          <option value="ticket" ${f.filterBy === 'ticket' ? 'selected' : ''}>Ticket No / CRM</option>
+          <option value="policy" ${f.filterBy === 'policy' ? 'selected' : ''}>Policy No</option>
+          <option value="application" ${f.filterBy === 'application' ? 'selected' : ''}>Application No</option>
+          <option value="customer" ${f.filterBy === 'customer' ? 'selected' : ''}>Customer Name</option>
+        </select>
+      </div>
+      <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(state.q)}"></div>
+    </div>
+    <div class="frow">
+      <button class="btn primary" id="btn-search">Search</button>
+      <button class="btn ghost" id="btn-reset">Reset</button>
+      <span class="spacer"></span>
+      <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
+    </div>
+  </div>`;
+}
+
+/* ---------- KPI chips ---------- */
+function kpiHTML() {
+  const c = kpiCounts();
+  return `<div class="kpirow">
+    ${KPI.map((k) => `<button class="kpi ${state.kpi === k.key ? 'on' : ''}" data-kpi="${k.key}">${esc(k.label)}<span class="n">${c[k.key]}</span></button>`).join('')}
+  </div>`;
+}
+
+/* ---------- board ---------- */
+function cardHTML(t) {
+  const canResend = role().rights.resend && t.hasPivc;
+  const stage = STAGES.find((s) => s.key === t.stage) || STAGES[0];
+  return `
+  <article class="tcard tone-${stage.tone}" data-open="${esc(t.id)}">
+    <div class="tc-top">
+      <span class="tno">${esc(tno(t))}</span>
+      <button class="copybtn" data-inert="Copy ticket number" title="Copy">${ICON.copy}</button>
+    </div>
+    <div class="crmrow">
+      <span class="crm">${esc(t.crmId || '—')}</span>
+      <button class="copybtn" data-inert="Copy CRM id" title="Copy">${ICON.copy}</button>
+    </div>
+    <div class="tcf">
+      <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
+      <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
+      <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
+      <div class="k">Company</div><div class="v">${esc(t.company)}</div>
+      <div class="k">${t.hasPivc ? 'Verifier' : 'Caller Name'}</div><div class="v">${esc(t.verifier)}</div>
+      <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
+    </div>
+    <div class="tc-pill">${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
+    <div class="tc-actions">
+      <button class="btn small primary" data-open="${esc(t.id)}">Open</button>
+      ${canResend ? `<button class="btn small ghost" data-resend="${esc(t.id)}">${ICON.send} Resend link</button>` : ''}
+    </div>
+    <div class="tc-foot">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))} <span class="dot">·</span> ${t.hasPivc ? 'PIVC' : 'WC'}</div>
+  </article>`;
+}
+
+function boardHTML() {
+  const rows = visible();
+  return `<div class="board">
+    ${STAGES.map((s) => {
+      const items = rows.filter((t) => t.stage === s.key);
+      return `<section class="col tone-${s.tone}">
+        <div class="col-head"><span class="cname">${esc(s.label)}</span><span class="cnt">${items.length}</span></div>
+        <div class="col-body">${items.length ? items.map(cardHTML).join('') : `<div class="noitems">No tickets</div>`}</div>
+      </section>`;
+    }).join('')}
+  </div>`;
+}
+
+/* ---------- list view (same rows, dense table) ---------- */
+function listHTML() {
+  const rows = visible();
+  const canDl = role().rights.download;
   return `
   <div class="card">
     <div class="card-head">
-      <div class="card-title">Offline Report <span class="crumb">&gt; MIS</span></div>
+      <div class="card-title">Tickets</div>
       <span class="spacer"></span>
-      <div class="seg">
-        <button class="${state.tab === 'wc' ? 'on' : ''}" data-tab="wc">WC Tickets <span class="n">${scoped().length}</span></button>
-        <button class="${state.tab === 'pivc' ? 'on' : ''}" data-tab="pivc">PIVC Tickets <span class="n">${pivcTickets().length}</span></button>
-      </div>
+      <span class="muted tiny">${rows.length} row${rows.length === 1 ? '' : 's'}</span>
     </div>
-    <div class="card-body">
-      <div class="filters">
-        <div class="field"><label>Filter on</label>
-          <select id="f-filterOn">
-            <option value="entry" ${state.f.filterOn === 'entry' ? 'selected' : ''}>Entry date</option>
-            <option value="issue" ${state.f.filterOn === 'issue' ? 'selected' : ''}>Issue date</option>
-            <option value="log" ${state.f.filterOn === 'log' ? 'selected' : ''}>Log date</option>
-          </select>
-        </div>
-        <div class="field"><label>Date from</label><input type="date" id="f-from" value="${esc(state.f.from)}"></div>
-        <div class="field"><label>Date to</label><input type="date" id="f-to" value="${esc(state.f.to)}"></div>
-        <div class="field"><label>Product name</label><select id="f-product"><option value="all">All</option>${sel(products, state.f.product)}</select></div>
-        <div class="field"><label>Company</label><select id="f-company"><option value="all">All</option>${sel(companies, state.f.company)}</select></div>
-        <div class="field"><label>Region</label>${
-          role().region
-            ? `<select id="f-region" disabled title="Region Admin sees only their own region"><option>${esc(role().region)}</option></select>`
-            : `<select id="f-region"><option value="all">All</option>${sel(regions, state.f.region)}</select>`
-        }</div>
-      </div>
-      <div class="searchrow">
-        <div class="field sby"><label>Search by</label>
-          <select id="f-searchby">
-            <option value="policy">Policy No</option>
-            <option value="vehicle">Vehicle Registration No</option>
-            <option value="application">Application No</option>
-          </select>
-        </div>
-        <div class="field q"><label>&nbsp;</label>
-          <input id="f-q" placeholder="Policy no, application no or customer name" value="${esc(state.q)}">
-        </div>
-        <button class="btn primary" id="btn-search">Search</button>
-        <button class="btn ghost" id="btn-reset">Reset</button>
-      </div>
-      <div class="addrow">
-        <button class="btn" data-inert="Add Motor Policy">Add Motor Policy</button>
-        <button class="btn" data-inert="Add Travel Policy">Add Travel Policy</button>
-        <button class="btn" data-inert="Add Health Policy">Add Health Policy</button>
-        <button class="btn" data-inert="Add Life Policy">Add Life Policy</button>
-        <button class="btn" data-inert="Add SME Policy">Add SME Policy</button>
-        <button class="btn" data-inert="Add Other">Add Other</button>
-      </div>
-    </div>
-  </div>`;
-}
-
-function quickHTML() {
-  if (state.tab !== 'pivc') return '';
-  const c = quickCounts();
-  const chip = (k, label, n) => `<button class="chip ${state.quick === k ? 'on' : ''}" data-quick="${k}">${label}<span class="n">${n}</span></button>`;
-  return `<div class="chips mt10">
-    ${chip('all', 'All PIVC', c.all)}
-    ${chip('sent', 'Link sent', c.sent)}
-    ${chip('review', 'Under review', c.review)}
-    ${chip('verified', 'Verified', c.verified)}
-    ${chip('notverified', 'Not verified', c.notverified)}
-    ${chip('noncontact', 'Non contactable', c.noncontact)}
-  </div>`;
-}
-
-function tableHTML() {
-  const rows = visibleRows();
-  const canDl = role().rights.download;
-  const head =
-    state.tab === 'pivc'
-      ? `<tr>
-          <th style="width:62px">Action</th>
+    ${
+      rows.length
+        ? `<div class="tablewrap"><table class="grid">
+        <thead><tr>
+          <th style="width:56px">Action</th>
+          <th>Ticket no</th>
+          <th>CRM id</th>
           <th>Policy no</th>
           <th>Customer</th>
           <th>Company</th>
-          <th>Product</th>
+          <th>Sub product</th>
           <th>Verifier</th>
           <th>WC status</th>
           <th>PIVC status</th>
-          <th>PIVC remark</th>
-          <th>Method</th>
+          <th>Status type</th>
           <th>Allocated to</th>
-        </tr>`
-      : `<tr>
-          <th style="width:62px">Action</th>
-          <th>Policy no</th>
-          <th>Customer</th>
-          <th>Company</th>
-          <th>Product</th>
-          <th>Verifier</th>
-          <th>WC status</th>
-          <th>WC remark</th>
-          <th>Waiver status</th>
-          <th>Method</th>
-          <th>Allocated to</th>
-        </tr>`;
-
-  const body = rows
-    .map((t) => {
-      const base = `<td><div class="rowacts">
-          <button class="icon-btn" data-open="${esc(t.id)}" title="Open case">${ICON.eye}</button>
-          ${canDl ? `<button class="icon-btn" data-dl="${esc(t.id)}" title="Download case">${ICON.dl}</button>` : ''}
-        </div></td>
-        <td class="mono">${esc(t.policyNo)}<div class="sub mono">${esc(t.id)}</div></td>
-        <td><span class="cust">${esc(t.customer)}</span><div class="sub">${esc(t.region)}</div></td>
-        <td>${esc(t.company)}</td>
-        <td>${esc(t.product)}<div class="sub">${esc(t.subProduct)}</div></td>
-        <td>${esc(t.verifier)}<div class="sub">${esc(verifierStatus(t))}</div></td>`;
-      if (state.tab === 'pivc') {
-        return `<tr data-row="${esc(t.id)}">${base}
-          <td>${pill(t.wcStatus)}</td>
-          <td>${pill(t.pivcStatus)}</td>
-          <td><span class="linkish" data-open="${esc(t.id)}">View</span></td>
-          <td>${esc(t.method)}</td>
-          <td>Parul Jain<div class="sub">fixed today</div></td>
-        </tr>`;
-      }
-      return `<tr data-row="${esc(t.id)}">${base}
-        <td>${pill(t.wcStatus)}</td>
-        <td class="sub" style="max-width:190px">${esc(t.wcRemark)}</td>
-        <td>${esc(t.waiver)}</td>
-        <td>${esc(t.method)}</td>
-        <td>Parul Jain<div class="sub">fixed today</div></td>
-      </tr>`;
-    })
-    .join('');
-
-  return `
-  <div class="card">
-    <div class="card-head">
-      <div class="card-title">All Policies</div>
-      <span class="muted tiny">Showing ${rows.length} of ${state.tab === 'pivc' ? pivcTickets().length : scoped().length}</span>
-      <span class="spacer"></span>
-      <button class="btn small ghost" data-inert="Download CSV">${ICON.dl} Download CSV</button>
-    </div>
-    ${rows.length ? `<div class="tablewrap"><table class="grid"><thead>${head}</thead><tbody>${body}</tbody></table></div>`
-      : `<div class="empty">No cases match these filters.</div>`}
+        </tr></thead>
+        <tbody>${rows
+          .map((t) => `<tr data-row="${esc(t.id)}">
+            <td><div class="rowacts">
+              <button class="icon-btn" data-open="${esc(t.id)}" title="Open ticket">${ICON.eye}</button>
+              ${canDl ? `<button class="icon-btn" data-dl="${esc(t.id)}" title="Download case">${ICON.dl}</button>` : ''}
+            </div></td>
+            <td class="mono">${esc(tno(t))}</td>
+            <td class="mono mut">${esc(t.crmId || '—')}</td>
+            <td class="mono">${esc(t.policyNo)}<div class="sub">${esc(t.appNo)}</div></td>
+            <td><span class="cust">${esc(t.customer)}</span><div class="sub">${esc(t.region)}</div></td>
+            <td>${esc(t.company)}</td>
+            <td>${esc(t.subProduct)}<div class="sub">${esc(t.product)}</div></td>
+            <td>${esc(t.verifier)}</td>
+            <td>${pill(t.wcStatus)}</td>
+            <td>${t.hasPivc ? pill(t.pivcStatus) : `<span class="pill slate">—</span>`}</td>
+            <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.stage) || STAGES[0]).tone}">${esc(t.stage)}</span></td>
+            <td>Parul Jain<div class="sub">fixed today</div></td>
+          </tr>`)
+          .join('')}</tbody>
+      </table></div>`
+        : `<div class="empty">No tickets match these filters.</div>`
+    }
   </div>`;
 }
 
 function allocationNoteHTML() {
-  if (state.tab !== 'pivc') return '';
-  return `<div class="note mt10">
+  return `<div class="note alloc">
     <span class="x">!</span>
-    <div><b>Allocation is not live yet.</b> Every case today goes to <b>Parul Jain</b>. <b>Shipra Dubey</b> is active with nothing allocated.
-    Dynamic allocation (round robin, by region, by load) is coming in Phase 2 and is not built in this prototype.</div>
+    <div><b>Allocation is not live yet.</b> Every ticket today goes to <b>Parul Jain</b>. <b>Shipra Dubey</b> is active with nothing allocated.
+    Full allocation (round robin, by region, by load) is coming and is not built in this prototype.</div>
   </div>`;
 }
-
-/* ---------- detail view ---------- */
 function logHTML(t) {
   const items = [...t.remarks].sort((a, b) => (a.at < b.at ? 1 : -1));
   if (!items.length) return `<div class="empty">No remarks on this case yet.</div>`;
@@ -535,10 +600,11 @@ function detailHTML(t) {
   return `
   <div class="detail-top card" style="padding:11px 14px">
     <div style="min-width:0;flex:1">
-      <button class="backbtn" id="btn-back">${ICON.back} Back to ${state.tab === 'pivc' ? 'PIVC' : 'WC'} tickets</button>
+      <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
       <div class="dname">${esc(t.customer)} ${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
       <div class="dmeta">
-        <span class="mono">${esc(t.id)}</span><span class="sep">·</span>
+        <span class="mono">${esc(tno(t))}</span><span class="sep">·</span>
+        <span class="mono">${esc(t.crmId || '—')}</span><span class="sep">·</span>
         <span class="mono">${esc(t.policyNo)}</span><span class="sep">·</span>
         <span>${esc(t.company)}</span><span class="sep">·</span>
         <span>${esc(t.product)} / ${esc(t.subProduct)}</span><span class="sep">·</span>
@@ -642,6 +708,7 @@ function modalHTML() {
   </div>`;
 }
 
+
 /* ---------- render ---------- */
 function render() {
   const app = document.getElementById('app');
@@ -651,14 +718,23 @@ function render() {
     <div class="body">
       ${railHTML()}
       <main class="main">
-        ${rolebarHTML()}
         ${
           detail
-            ? detailHTML(detail)
-            : `${filtersHTML()}
-               ${quickHTML()}
+            ? `${rolebarHTML()}${detailHTML(detail)}`
+            : `<div class="crumb"><span>Welcome Call Life</span>${ICON.chev}<b>Tickets</b></div>
+               ${rolebarHTML()}
+               ${filtersHTML()}
+               ${kpiHTML()}
                ${allocationNoteHTML()}
-               <div class="mt10">${tableHTML()}</div>`
+               <div class="viewbar">
+                 <div class="seg2">
+                   <button class="${state.view === 'board' ? 'on' : ''}" data-viewmode="board">Board</button>
+                   <button class="${state.view === 'list' ? 'on' : ''}" data-viewmode="list">List</button>
+                 </div>
+                 <span class="spacer"></span>
+                 <span class="tiny muted">Board and list show the same tickets. Open a card or a row for the full case.</span>
+               </div>
+               ${state.view === 'list' ? listHTML() : boardHTML()}`
         }
         <div class="footer-note">
           <span class="samplebadge">Sample data</span>
@@ -671,7 +747,16 @@ function render() {
     ${modalHTML()}`;
 
   const sw = document.getElementById('roleswitch');
-  if (sw) sw.onchange = (e) => { state.role = e.target.value; state.view = 'list'; state.id = null; render(); };
+  if (sw) sw.onchange = (e) => {
+    state.role = e.target.value;
+    const r = ROLES[state.role];
+    if (r.region) state.f.region = 'all';
+    if (state.view === 'detail') {
+      const t = ticketById(state.id);
+      if (!t || (r.region && t.region !== r.region)) { state.view = 'board'; state.id = null; }
+    }
+    render();
+  };
 }
 
 /* ---------- toast ---------- */
@@ -690,22 +775,24 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-tab],[data-open],[data-dl],[data-quick],[data-inert],#btn-search,#btn-reset,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata');
+  const el = e.target.closest('[data-kpi],[data-viewmode],[data-open],[data-dl],[data-resend],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata');
   if (!el) return;
 
-  if (el.dataset.tab) { state.tab = el.dataset.tab; state.view = 'list'; state.id = null; state.quick = 'all'; render(); return; }
+  if (el.dataset.kpi) { state.kpi = el.dataset.kpi; render(); return; }
+  if (el.dataset.viewmode) { state.view = el.dataset.viewmode; state.id = null; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
+  if (el.dataset.resend) { state.id = el.dataset.resend; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
-  if (el.dataset.quick) { state.quick = el.dataset.quick; render(); return; }
-  if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the dashboard shell, not built in this prototype.`); return; }
-  if (el.id === 'btn-search') { state.q = document.getElementById('f-q').value; render(); return; }
+  if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
+  if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
+  if (el.id === 'btn-search') { state.q = document.getElementById('f-q').value; render(); toast('Filters applied.'); return; }
   if (el.id === 'btn-reset') {
-    state.q = ''; state.quick = 'all';
-    state.f = { filterOn: 'entry', from: '', to: '', product: 'all', company: 'all', region: 'all' };
+    state.q = ''; state.kpi = 'all';
+    state.f = Object.assign({}, BLANK_FILTERS);
     render(); return;
   }
   if (el.id === 'btn-resetdata') { resetData(); return; }
-  if (el.id === 'btn-back') { state.view = 'list'; state.id = null; render(); window.scrollTo(0, 0); return; }
+  if (el.id === 'btn-back') { state.view = 'board'; state.id = null; render(); window.scrollTo(0, 0); return; }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top') { state.resendOpen = true; render(); document.getElementById('resend-reason').focus(); return; }
   if (el.id === 'modal-x' || el.id === 'modal-cancel' || (el.id === 'overlay' && e.target === el)) { state.resendOpen = false; render(); return; }
   if (el.id === 'btn-remark') {
@@ -739,13 +826,8 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const id = e.target.id;
   if (!id || !id.startsWith('f-')) return;
-  if (id === 'f-filterOn') state.f.filterOn = e.target.value;
-  if (id === 'f-from') state.f.from = e.target.value;
-  if (id === 'f-to') state.f.to = e.target.value;
-  if (id === 'f-product') state.f.product = e.target.value;
-  if (id === 'f-company') state.f.company = e.target.value;
-  if (id === 'f-region') state.f.region = e.target.value;
   if (id === 'f-q') state.q = e.target.value;
+  else if (id in state.f) state.f[id.slice(2)] = e.target.value;
   render();
 });
 document.addEventListener('keydown', (e) => {

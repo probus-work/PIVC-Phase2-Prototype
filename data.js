@@ -19,7 +19,7 @@ const STATUS_STYLE = {
 
 const SAMPLE_TICKETS = [
   {
-    id: 'OME11899156',
+    id: 'OME11899156', ticketNo: 'PIVC10008751', crmId: 'CRM115001551', stage: 'NEW',
     policyNo: 'POL-MOT-4481207',
     appNo: 'APP-GD-2026-9915',
     customer: 'Arjun Mehra',
@@ -58,7 +58,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899203',
+    id: 'OME11899203', ticketNo: 'PIVC10008752', crmId: 'CRM115001552', stage: 'IN PROGRESS',
     policyNo: 'POL-HLT-2284719',
     appNo: 'APP-IC-2026-2207',
     customer: 'Neha Kulkarni',
@@ -108,7 +108,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899244',
+    id: 'OME11899244', ticketNo: 'PIVC10008753', crmId: 'CRM115001553', stage: 'IN PROGRESS',
     policyNo: 'POL-LIF-9912530',
     appNo: 'APP-HD-2026-7741',
     customer: 'Vikas Chauhan',
@@ -151,7 +151,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899310',
+    id: 'OME11899310', ticketNo: 'PIVC10008754', crmId: 'CRM115001554', stage: 'RESOLVED',
     policyNo: 'POL-MOT-4484771',
     appNo: 'APP-BA-2026-1145',
     customer: 'Sana Qureshi',
@@ -196,7 +196,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899402',
+    id: 'OME11899402', ticketNo: 'PIVC10008755', crmId: 'CRM115001555', stage: 'FOLLOW UP',
     policyNo: 'POL-HLT-2285102',
     appNo: 'APP-IC-2026-2288',
     customer: 'Deepak Rawat',
@@ -240,7 +240,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899468',
+    id: 'OME11899468', ticketNo: 'PIVC10008756', crmId: 'CRM115001556', stage: 'RESOLVED',
     policyNo: 'POL-LIF-9912904',
     appNo: 'APP-HD-2026-7802',
     customer: 'Priya Nambiar',
@@ -281,7 +281,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899521',
+    id: 'OME11899521', ticketNo: 'PIVC10008757', crmId: 'CRM115001557', stage: 'FOLLOW UP',
     policyNo: 'POL-MOT-4485220',
     appNo: 'APP-GD-2026-9987',
     customer: 'Mohan Lal',
@@ -322,7 +322,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899577',
+    id: 'OME11899577', ticketNo: 'PIVC10008758', crmId: 'CRM115001558', stage: 'RESOLVED',
     policyNo: 'POL-HLT-2285744',
     appNo: 'APP-BA-2026-1203',
     customer: 'Ritu Bansal',
@@ -363,7 +363,7 @@ const SAMPLE_TICKETS = [
     ],
   },
   {
-    id: 'OME11899630',
+    id: 'OME11899630', ticketNo: 'PIVC10008759', crmId: 'CRM115001559', stage: 'IN PROGRESS',
     policyNo: 'POL-LIF-9913244',
     appNo: 'APP-IC-2026-2310',
     customer: 'Farhan Ali',
@@ -403,7 +403,7 @@ const SAMPLE_TICKETS = [
   },
   /* WC-only tickets: no PIVC case on them */
   {
-    id: 'WC-8821041', policyNo: 'POL-MOT-4480912', appNo: 'APP-GD-2026-9801', customer: 'Harish Patel',
+    id: 'WC-8821041', ticketNo: 'WC10008760', crmId: 'CRM115001560', stage: 'RESOLVED', policyNo: 'POL-MOT-4480912', appNo: 'APP-GD-2026-9801', customer: 'Harish Patel',
     company: 'Go Digit', product: 'Motor', subProduct: 'Comprehensive', region: 'West - 2', division: 'Surat 1 - Adajan',
     partner: 'Shreeji Insurance Mart', partnerCode: 'POSP-1180', rm: 'Rohit Menon', verifier: 'Parul Jain',
     wcStatus: 'WC Verified', wcRemark: 'Documents complete', waiver: 'No waiver', pivcStatus: '—', method: 'Portal',
@@ -411,7 +411,7 @@ const SAMPLE_TICKETS = [
     linkSentAt: null, resends: [], hasPivc: false, docs: [], updates: [], remarks: [],
   },
   {
-    id: 'WC-8821107', policyNo: 'POL-HLT-2284331', appNo: 'APP-BA-2026-1090', customer: 'Lakshmi Iyer',
+    id: 'WC-8821107', ticketNo: 'WC10008761', crmId: 'CRM115001561', stage: 'NEW', policyNo: 'POL-HLT-2284331', appNo: 'APP-BA-2026-1090', customer: 'Lakshmi Iyer',
     company: 'Bajaj Allianz', product: 'Health', subProduct: 'Individual', region: 'South - 1', division: 'Chennai 2 - Adyar',
     partner: 'Trustline Associates', partnerCode: 'POSP-2214', rm: 'Kavita Bhatia', verifier: 'Shipra Dubey',
     wcStatus: 'WC Pending', wcRemark: 'Awaiting partner documents', waiver: 'No waiver', pivcStatus: '—', method: 'Call',
@@ -419,7 +419,7 @@ const SAMPLE_TICKETS = [
     linkSentAt: null, resends: [], hasPivc: false, docs: [], updates: [], remarks: [],
   },
   {
-    id: 'WC-8821192', policyNo: 'POL-LIF-9911802', appNo: 'APP-HD-2026-7690', customer: 'Sunil Deshmukh',
+    id: 'WC-8821192', ticketNo: 'WC10008762', crmId: 'CRM115001562', stage: 'ABANDONED', policyNo: 'POL-LIF-9911802', appNo: 'APP-HD-2026-7690', customer: 'Sunil Deshmukh',
     company: 'HDFC Life', product: 'Life', subProduct: 'Endowment', region: 'West - 2', division: 'Nagpur 1 - Dharampeth',
     partner: 'Sahayak Insurance Services', partnerCode: 'POSP-4471', rm: 'Rohit Menon', verifier: 'Parul Jain',
     wcStatus: 'WC Rejected', wcRemark: 'KYC mismatch', waiver: 'Waiver applied', pivcStatus: '—', method: 'Email',
@@ -427,11 +427,80 @@ const SAMPLE_TICKETS = [
     linkSentAt: null, resends: [], hasPivc: false, docs: [], updates: [], remarks: [],
   },
   {
-    id: 'WC-8821244', policyNo: 'POL-MOT-4482330', appNo: 'APP-IC-2026-2150', customer: 'Anita Sharma',
+    id: 'WC-8821244', ticketNo: 'WC10008763', crmId: 'CRM115001563', stage: 'RESOLVED', policyNo: 'POL-MOT-4482330', appNo: 'APP-IC-2026-2150', customer: 'Anita Sharma',
     company: 'ICICI Life', product: 'Motor', subProduct: 'Third Party', region: 'North - 1', division: 'Jaipur 1 - Malviya Nagar',
     partner: 'Bharosa Financial', partnerCode: 'POSP-3308', rm: 'Kavita Bhatia', verifier: 'Shipra Dubey',
     wcStatus: 'WC Verified', wcRemark: 'Verified 12 Dec', waiver: 'No waiver', pivcStatus: '—', method: 'Portal',
     existingCustomer: 'Yes', inState: 'No', entryDate: '2026-12-09', lockDate: '2026-12-09',
     linkSentAt: null, resends: [], hasPivc: false, docs: [], updates: [], remarks: [],
+  },
+
+  /* added so every board column has cards in the demo */
+  {
+    id: 'OME11899704', ticketNo: 'PIVC10008764', crmId: 'CRM115001564', stage: 'ESCALATED',
+    policyNo: 'POL-LIF-7712640', appNo: 'APP-HD-2026-8842', customer: 'Tanvi Bhatt',
+    company: 'HDFC Life', product: 'Life', subProduct: 'Term', region: 'West - 2', division: 'Pune 2 - Kothrud',
+    partner: 'Sahayak Insurance Services', partnerCode: 'POSP-4471', rm: 'Rohit Menon', verifier: 'Parul Jain',
+    wcStatus: 'WC Pending', wcRemark: 'Escalated by partner', waiver: 'No waiver',
+    pivcStatus: 'Auditor Not Verified', method: 'Call',
+    existingCustomer: 'No', inState: 'Yes', entryDate: '2026-12-08', lockDate: '2026-12-08',
+    linkSentAt: '2026-12-08T10:20',
+    resends: [{ at: '2026-12-10T16:05', by: 'Rohit Menon', role: 'RM', reason: 'Customer said the first link never arrived on email.' }],
+    hasPivc: true,
+    docs: [
+      { name: 'PAN card', status: 'On record', state: 'ok' },
+      { name: 'Customer photo', status: 'Blurred, not readable', state: 'bad' },
+      { name: 'Live check recording', status: 'On record', state: 'ok' },
+    ],
+    updates: [],
+    remarks: [
+      { at: '2026-12-08T10:20', by: 'System', role: 'system', kind: 'system', tag: 'Link sent',
+        text: 'Verification link sent to the customer on WhatsApp and email. First send.' },
+      { at: '2026-12-09T12:40', by: 'Parul Jain', role: 'caller', kind: 'remark', tag: 'Caller remark',
+        text: 'Marked not verified: the customer photo is blurred and the PAN name does not match the application.' },
+      { at: '2026-12-10T16:05', by: 'Rohit Menon', role: 'RM', kind: 'resend', tag: 'Link resent',
+        text: 'Link resent. Reason: Customer said the first link never arrived on email.' },
+      { at: '2026-12-11T10:15', by: 'Rohit Menon', role: 'RM', kind: 'remark', tag: 'Escalation',
+        text: 'Partner has escalated: the customer says he has sent a clear photo twice. Asking the verifier to recheck the last upload before we mark it not verified again.' },
+    ],
+  },
+  {
+    id: 'OME11899771', ticketNo: 'PIVC10008765', crmId: 'CRM115001565', stage: 'ABANDONED',
+    policyNo: 'POL-HLT-3390277', appNo: 'APP-IL-2026-4410', customer: 'Imran Sheikh',
+    company: 'ICICI Lombard', product: 'Health', subProduct: 'Family Floater', region: 'North - 1', division: 'Delhi 3 - Rohini',
+    partner: 'Bharosa Financial', partnerCode: 'POSP-3308', rm: 'Kavita Bhatia', verifier: 'Shipra Dubey',
+    wcStatus: 'WC Pending', wcRemark: 'Customer withdrew', waiver: 'No waiver',
+    pivcStatus: 'Non Contactable', method: 'Call',
+    existingCustomer: 'No', inState: 'Yes', entryDate: '2026-12-05', lockDate: '2026-12-05',
+    linkSentAt: '2026-12-05T11:00',
+    resends: [{ at: '2026-12-06T15:30', by: 'Kavita Bhatia', role: 'VRM', reason: 'No response on the first link, tried once more before closing.' }],
+    hasPivc: true,
+    docs: [{ name: 'PAN card', status: 'On record', state: 'ok' }, { name: 'Customer photo', status: 'Not received', state: 'bad' }],
+    updates: [],
+    remarks: [
+      { at: '2026-12-05T11:00', by: 'System', role: 'system', kind: 'system', tag: 'Link sent',
+        text: 'Verification link sent to the customer on WhatsApp and email. First send.' },
+      { at: '2026-12-06T15:30', by: 'Kavita Bhatia', role: 'VRM', kind: 'resend', tag: 'Link resent',
+        text: 'Link resent. Reason: No response on the first link, tried once more before closing.' },
+      { at: '2026-12-07T18:10', by: 'Shipra Dubey', role: 'caller', kind: 'remark', tag: 'Caller remark',
+        text: 'Three calls, no answer, link never opened. Customer told the partner he will buy from elsewhere. Marked non contactable and closed.' },
+    ],
+  },
+  {
+    id: 'OME11899812', ticketNo: 'PIVC10008766', crmId: 'CRM115001566', stage: 'NEW',
+    policyNo: 'POL-MOT-4491875', appNo: 'APP-BA-2026-3320', customer: 'Kavya Reddy',
+    company: 'Bajaj Allianz', product: 'Motor', subProduct: 'Comprehensive', region: 'South - 1', division: 'Hyderabad 1 - Gachibowli',
+    partner: 'Trustline Associates', partnerCode: 'POSP-2214', rm: 'Kavita Bhatia', verifier: 'Parul Jain',
+    wcStatus: 'WC Pending', wcRemark: 'Fresh case, link just sent', waiver: 'No waiver',
+    pivcStatus: 'Link Sent', method: 'WhatsApp',
+    existingCustomer: 'No', inState: 'Yes', entryDate: '2026-12-15', lockDate: '2026-12-15',
+    linkSentAt: '2026-12-15T09:05',
+    resends: [], hasPivc: true,
+    docs: [{ name: 'PAN card', status: 'On record', state: 'ok' }],
+    updates: [],
+    remarks: [
+      { at: '2026-12-15T09:05', by: 'System', role: 'system', kind: 'system', tag: 'Link sent',
+        text: 'Verification link sent to the customer on WhatsApp and email. First send.' },
+    ],
   },
 ];
