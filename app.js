@@ -583,31 +583,6 @@ function detailHTML(t) {
         ${canDl ? `<button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
     </div>
-    <div class="dhassign">
-      Assigned to <span class="assignbox">Verifier</span>
-      <span class="tiny muted">by System (round-robin) · ${esc(fmtDateTime(t.entryDate))}</span>
-    </div>
-  </div>`;
-
-  /* caller disposition */
-  const disp = `<div class="card">
-    <div class="card-body">
-      <div class="sect">Caller disposition – PIVC status</div>
-      <div class="nowline">Now: <b>${esc(t.pivcStatus)}</b>. The new status and the reason are sent to the portal and mailed to the RM / POSP.</div>
-      <div class="radios">
-        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Verified" ${ro ? 'disabled' : ''}> Verified</label>
-        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Not Verified" ${ro ? 'disabled' : ''}> Not Verified</label>
-        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Non Contactable" ${ro ? 'disabled' : ''}> Non Contactable</label>
-      </div>
-      <textarea id="disp-reason" class="dispbox" ${ro ? 'disabled' : ''} placeholder="Reason (e.g. another person is in the video / corrections confirmed with the insurer)">${esc((((t.remarks.filter((m) => m.role === 'caller' && m.kind === 'system').slice(-1)[0] || {}).text) || '').replace(/^Marked [^.]+\.\s*Reason:\s*/i, ''))}</textarea>
-      <div class="flex mt8">
-        ${ro
-          ? `<button class="btn primary" disabled>Save status &amp; send mail</button>
-             <span class="ro-lock">${ICON.lock} Read only. Compliance cannot change a status.</span>`
-          : `<button class="btn primary" id="btn-save-disp">Save status &amp; send mail</button>
-             <span class="tiny muted">Saved against ${esc(r.person)} with the date and time, and added to the remark log.</span>`}
-      </div>
-    </div>
   </div>`;
 
   /* customer link */
@@ -757,29 +732,6 @@ function detailHTML(t) {
     </div>
   </div>`;
 
-  /* phone calls */
-  const calls = `<div class="card">
-    <div class="card-body">
-      <div class="sect">Phone calls with the customer</div>
-      <div class="tiny muted">Upload the recording of your call with the customer (from your phone's call recorder). Saved in the system for callers and admins.</div>
-      <div class="flex mt8">
-        ${ro ? `<button class="btn small ghost" disabled>Upload recording</button>` : `<button class="btn small ghost" data-inert="Upload recording">Upload recording</button>`}
-        <span class="tiny muted">${x.calls ? `${x.calls} recording${x.calls > 1 ? 's' : ''} on file (0:48${x.calls > 1 ? ' and 1:12' : ''}) · caller not shown` : 'No calls saved yet.'}</span>
-      </div>
-      ${x.calls ? `<div class="callrec">
-        <div class="tiny muted">Verification call with the customer · 0:12 · sample tone</div>
-        <audio controls src="recording-sample.wav" preload="none"></audio>
-        <div class="flex mt6">${canDl ? `<a class="btn small ghost" href="recording-sample.wav" download="sample-recording.wav">${ICON.dl} Download recording</a>` : `<span class="tiny muted">Download not allowed in this view</span>`}</div>
-      </div>` : ''}
-      <div class="sect mt10">Note on the call (optional)</div>
-      <textarea id="call-note" class="dispbox" style="min-height:54px" ${ro ? 'disabled' : ''} placeholder="Anything the next person should know before calling the customer.">${esc(t.callNote || '')}</textarea>
-      <div class="flex mt6">
-        ${ro ? `<button class="btn small" disabled>Save note</button>` : `<button class="btn small" id="btn-save-note">Save note</button>`}
-        <span class="tiny muted">The note does not name the caller.</span>
-      </div>
-    </div>
-  </div>`;
-
   /* remarks */
   const composer = rights.remark
     ? `<div class="composer">
@@ -798,66 +750,20 @@ function detailHTML(t) {
     ${composer}
   </div>`;
 
-  /* collapsed sections */
-  const audit = auditRows(t, x);
-  const api = apiRows(t, x);
-  const portalSec = `<details class="sec">
-    <summary><span class="sect">Portal</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
-    <div class="secbody">
-      <div class="pr"><span class="pk">Source</span><span class="pv">Portal API · OfflineEntryId ${esc(omeDigits)}</span></div>
-      <div class="pr"><span class="pk">Proposal document</span><span class="pv">ProposalProof_${esc(x.ome)}.pdf · 42 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('proposal')}</span></div>
-      <div class="pr"><span class="pk">Policy document</span><span class="pv">${x.verified ? `Policy_${esc(t.policyNo)}.pdf · 186 KB · received ${esc(fmtDateTime(t.linkSentAt))} ${dlOrLock('policy document')}` : 'Not received'}</span></div>
-      <div class="pr"><span class="pk">Policy illustration</span><span class="pv">Illustration_${esc(x.ome)}.pdf · 2,720 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('illustration')}</span></div>
-      <div class="pr"><span class="pk">Status for the portal</span><span class="pv">${esc(t.pivcStatus)} · sending ON</span></div>
-      <table class="tbl mt8">
-        <thead><tr><th>Queued</th><th>State</th><th>Code</th><th>Tries</th><th>Note</th></tr></thead>
-        <tbody>
-          <tr><td class="mono">${esc(fmtDateTime(t.entryDate))}</td><td>sent</td><td>1</td><td>1</td><td>PIVC status updated successfully!</td></tr>
-          ${resends.length ? `<tr><td class="mono">${esc(fmtDateTime(resends[0].at))}</td><td>sent</td><td>1</td><td>1</td><td>Link resent on mail and WhatsApp</td></tr>` : ''}
-        </tbody>
-      </table>
-    </div>
-  </details>`;
-
-  const collapsibles = `<div class="card collapsecard">
-    <details class="sec">
-      <summary><span class="sect">Audit (${audit.length})</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
-      <div class="secbody">
-        <div class="tiny muted" style="margin-bottom:6px">Every change to this case by the team, the customer or PIVC: date, time, who changed what, newest first.</div>
-        <table class="tbl"><thead><tr><th style="width:190px">When</th><th style="width:150px">Who</th><th>What changed</th></tr></thead>
-          <tbody>${audit.map((a) => `<tr><td class="mono">${esc(fmtDateTime(a.when))}</td><td>${esc(a.who)}</td><td>${esc(a.what)}</td></tr>`).join('')}</tbody>
-        </table>
-      </div>
-    </details>
-    <details class="sec">
-      <summary><span class="sect">API history (offline MIS) (${api.length})</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
-      <div class="secbody">
-        <div class="tiny muted" style="margin-bottom:6px">Every time the offline MIS sent this policy through the API: what changed, the documents, what happened to the customer's link and what changed on the dashboard / portal, newest first.</div>
-        <table class="tbl"><thead><tr><th style="width:180px">When</th><th>What changed</th><th style="width:200px">Documents</th><th style="width:190px">Customer link</th><th style="width:190px">Dashboard / portal</th></tr></thead>
-          <tbody>${api.map((a) => `<tr><td class="mono">${esc(fmtDateTime(a.when))}</td><td>${esc(a.changed)}</td><td>${esc(a.docs)}</td><td>${esc(a.link)}</td><td>${esc(a.effect)}</td></tr>`).join('')}</tbody>
-        </table>
-      </div>
-    </details>
-    ${portalSec}
-  </div>`;
-
   return `<div class="dwrap">
     ${header}
-    ${disp}
     ${link}
     ${identity}
     ${portal}
     ${qs}
     ${checks}
-    ${calls}
     ${remarks}
-    ${collapsibles}
   </div>`;
 }
 
 function auditRows(t, x) {
   const rows = [{ when: t.entryDate, who: 'Portal API', what: 'Case created from the offline MIS' }];
-  rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to In Progress' });
+  rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to Link Sent' });
   t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link resent · reason saved in the remark log' }));
   t.remarks.forEach((m) => {
     if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: 'Status set to ' + (t.pivcStatus || 'Not Verified') + ' · reason recorded' });
@@ -865,16 +771,6 @@ function auditRows(t, x) {
     else rows.push({ when: m.at, who: m.role === 'customer' ? 'customer' : m.by, what: m.tag });
   });
   return rows.sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 9);
-}
-
-function apiRows(t, x) {
-  const rows = [
-    { when: t.entryDate, changed: 'Case created · status In Progress', docs: 'Proposal, illustration', link: 'Sent on email and WhatsApp', effect: 'Case queued on the dashboard' },
-  ];
-  if (t.resends.length) {
-    rows.push({ when: t.resends[0].at, changed: 'Link reset by the team', docs: '—', link: 'New link sent on email and WhatsApp', effect: 'Portal status updated' });
-  }
-  return rows.sort((a, b) => (a.when < b.when ? 1 : -1));
 }
 
 /* ---------- resend modal ---------- */
@@ -925,12 +821,6 @@ function render() {
                ${filtersHTML()}
                ${boardHTML()}`
         }
-        <div class="footer-note">
-          <span class="samplebadge">Sample data</span>
-          <span>Prototype for the Phase 2 demo. No real customer names, numbers or recordings. Changes stay in this browser only.</span>
-          <span class="spacer"></span>
-          <span class="linkish" id="btn-resetdata" style="cursor:pointer">Reset sample data</span>
-        </div>
       </main>
     </div>
     ${modalHTML()}
@@ -965,7 +855,7 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-kpi],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata,#btn-save-disp,#btn-save-note,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-kpi],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.kpi) { state.kpi = el.dataset.kpi; render(); return; }
@@ -980,7 +870,6 @@ document.addEventListener('click', (e) => {
     state.f = Object.assign({}, BLANK_FILTERS);
     render(); return;
   }
-  if (el.id === 'btn-resetdata') { resetData(); return; }
   if (el.id === 'btn-back') { state.view = 'board'; state.id = null; render(); window.scrollTo(0, 0); return; }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
     state.resendOpen = true; render();
@@ -995,40 +884,6 @@ document.addEventListener('click', (e) => {
     const done = () => toast('Customer link copied.');
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, () => { inp.select(); document.execCommand('copy'); done(); });
     else { inp.select(); document.execCommand('copy'); done(); }
-    return;
-  }
-  if (el.id === 'btn-save-disp') {
-    const picked = document.querySelector('input[name="disp"]:checked');
-    const box = document.getElementById('disp-reason');
-    const text = (box.value || '').trim();
-    if (!picked) { toast('Pick an outcome first: Verified, Not Verified or Non Contactable.'); return; }
-    if (text.length < 8) { toast('Write the reason before saving (at least a few words).'); box.focus(); return; }
-    const t = ticketById(state.id);
-    const map = { Verified: 'Auditor Verified', 'Not Verified': 'Auditor Not Verified', 'Non Contactable': 'Non Contactable' };
-    const at = nowIso();
-    t.pivcStatus = map[picked.value];
-    t.remarks.push({ at, by: role().person, role: role().label, kind: 'system', tag: 'Status change', text: `Marked ${picked.value}. Reason: ${text}` });
-    save(); render();
-    toast('Status saved. The reason is in the remark log and the mail to the RM / POSP is queued.');
-    return;
-  }
-  if (el.id === 'btn-save-note') {
-    const box = document.getElementById('call-note');
-    const t = ticketById(state.id);
-    t.callNote = (box.value || '').trim();
-    save(); render();
-    toast('Note saved on the case.');
-    return;
-  }
-  if (el.id === 'modal-x' || el.id === 'modal-cancel' || (el.id === 'overlay' && e.target === el)) { state.resendOpen = false; render(); return; }
-  if (el.id === 'btn-remark') {
-    const box = document.getElementById('remark-text');
-    const text = box.value.trim();
-    if (text.length < 3) { toast('Type the remark first.'); box.focus(); return; }
-    const t = ticketById(state.id);
-    t.remarks.push({ at: nowIso(), by: role().person, role: role().label, kind: 'remark', tag: 'Remark', text });
-    save(); render();
-    toast('Remark added to the log.');
     return;
   }
   if (el.id === 'modal-send') {
