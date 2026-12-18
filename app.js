@@ -26,14 +26,12 @@ const ROLES = {
 
 const ROLE_ORDER = ['rm', 'vrm', 'region', 'compliance'];
 
-const STORE_KEY = 'pivc-phase2-demo-v4';
+const STORE_KEY = 'pivc-phase2-demo-v5';
 
 /* Board columns and count strip: the PIVC status buckets, in the order the PIVC
    dashboard shows them. */
 const STAGES = [
-  { key: 'Link Sent', label: 'LINK SENT', tone: 'new' },
-  { key: 'Link Resent', label: 'LINK RESENT', tone: 'new' },
-  { key: 'In Progress', label: 'IN PROGRESS', tone: 'prog' },
+  { key: 'In Progress', label: 'IN PROGRESS', tone: 'new' },
   { key: 'Under Review', label: 'UNDER REVIEW', tone: 'prog' },
   { key: 'System Verified', label: 'SYSTEM VERIFIED', tone: 'res' },
   { key: 'Auditor Verified', label: 'AUDITOR VERIFIED', tone: 'res' },
@@ -105,7 +103,7 @@ function nowIso() {
 }
 
 const PILL_TONE = {
-  'Link Sent': 'amber', 'Link Resent': 'amber', 'In Progress': 'blue', 'Under Review': 'yellow',
+  'In Progress': 'blue', 'Under Review': 'yellow',
   'System Verified': 'green', 'Auditor Verified': 'green', 'Auditor Not Verified': 'red',
   'Non Contactable': 'slate',
   'On record': 'green', 'No waiver': 'slate', 'Waiver applied': 'violet',
@@ -882,7 +880,7 @@ function detailHTML(t) {
 
 function auditRows(t, x) {
   const rows = [{ when: t.entryDate, who: 'Portal API', what: 'Case created from the offline MIS' }];
-  rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to Link Sent' });
+  rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to In Progress' });
   t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link resent · reason saved in the remark log' }));
   t.remarks.forEach((m) => {
     if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: 'Status set to ' + (t.pivcStatus || 'Not Verified') + ' · reason recorded' });
@@ -894,7 +892,7 @@ function auditRows(t, x) {
 
 function apiRows(t, x) {
   const rows = [
-    { when: t.entryDate, changed: 'Case created · status Link Sent', docs: 'Proposal, illustration', link: 'Sent on email and WhatsApp', effect: 'Case queued on the dashboard' },
+    { when: t.entryDate, changed: 'Case created · status In Progress', docs: 'Proposal, illustration', link: 'Sent on email and WhatsApp', effect: 'Case queued on the dashboard' },
   ];
   if (t.resends.length) {
     rows.push({ when: t.resends[0].at, changed: 'Link reset by the team', docs: '—', link: 'New link sent on email and WhatsApp', effect: 'Portal status updated' });
@@ -1065,7 +1063,7 @@ document.addEventListener('click', (e) => {
     const at = nowIso();
     t.resends.push({ at, by: role().person, role: role().label, reason: text });
     t.remarks.push({ at, by: role().person, role: role().label, kind: 'resend', tag: 'Link resent', text: `Link resent. Reason: ${text}` });
-    if (t.pivcStatus === 'Link Sent' || t.pivcStatus === 'Link Resent') t.pivcStatus = 'Link Resent';
+    if (t.pivcStatus === 'Link Sent' || t.pivcStatus === 'Link Resent') t.pivcStatus = 'In Progress';
     state.resendOpen = false;
     save(); render();
     toast('Link resent. The reason is saved in the remark log.');

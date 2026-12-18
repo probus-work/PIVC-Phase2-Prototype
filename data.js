@@ -2,8 +2,6 @@
    for the demo. No real customer data, no real recordings. */
 
 const STATUS_STYLE = {
-  'Link Sent': 'blue',
-  'Link Resent': 'blue',
   'In Progress': 'amber',
   'Under Review': 'amber',
   'System Verified': 'green',
@@ -28,7 +26,7 @@ const SAMPLE_TICKETS = [
     rm: 'Rohit Menon',
     verifier: 'Parul Jain',
     waiver: 'No waiver',
-    pivcStatus: 'Link Sent',
+    pivcStatus: 'In Progress',
     method: 'Call',
     existingCustomer: 'No',
     inState: 'Yes',
@@ -272,7 +270,7 @@ const SAMPLE_TICKETS = [
     rm: 'Kavita Bhatia',
     verifier: 'Parul Jain',
     waiver: 'Waiver applied',
-    pivcStatus: 'Link Resent',
+    pivcStatus: 'In Progress',
     method: 'WhatsApp',
     existingCustomer: 'Yes',
     inState: 'No',
@@ -420,7 +418,7 @@ const SAMPLE_TICKETS = [
     policyNo: 'POL-MOT-4491875', appNo: 'APP-BA-2026-3320', customer: 'Kavya Reddy',
     company: 'Bajaj Allianz', product: 'Motor', subProduct: 'Comprehensive', region: 'South - 1', division: 'Hyderabad 1 - Gachibowli',
     partner: 'Trustline Associates', partnerCode: 'POSP-2214', rm: 'Kavita Bhatia', verifier: 'Parul Jain',
-    pivcStatus: 'Link Sent', method: 'WhatsApp',
+    pivcStatus: 'In Progress', method: 'WhatsApp',
     existingCustomer: 'No', inState: 'Yes', entryDate: '2026-12-15', lockDate: '2026-12-15',
     linkSentAt: '2026-12-15T09:05',
     resends: [], hasPivc: true,
