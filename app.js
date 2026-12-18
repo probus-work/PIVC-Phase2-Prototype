@@ -3,18 +3,18 @@
 const ROLES = {
   rm: {
     key: 'rm', label: 'RM', person: 'Rohit Menon', initials: 'RM', title: 'RM Dashboard',
-    rights: { remark: true, resend: true, download: true },
+    rights: { remark: true, resend: true, download: false },
     line: 'Can open any ticket, add remarks and resend the link (reason required).',
   },
   vrm: {
     key: 'vrm', label: 'VRM', person: 'Kavita Bhatia', initials: 'KB', title: 'VRM Dashboard',
-    rights: { remark: true, resend: true, download: true },
+    rights: { remark: true, resend: true, download: false },
     line: 'Same rights as the RM: remarks and resend, with the reason saved against the resend.',
   },
   region: {
     key: 'region', label: 'Region Admin', person: 'Sandeep Kulkarni', initials: 'SK', title: 'Region Admin Dashboard',
     region: 'West - 2',
-    rights: { remark: true, resend: true, download: true },
+    rights: { remark: true, resend: true, download: false },
     line: 'Same board as RM and VRM, limited to West - 2 tickets.',
   },
   compliance: {
@@ -448,7 +448,7 @@ function listHTML() {
             <td>${pill(t.wcStatus)}</td>
             <td>${t.hasPivc ? pill(t.pivcStatus) : `<span class="pill slate">—</span>`}</td>
             <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.stage) || STAGES[0]).tone}">${esc(t.stage)}</span></td>
-            <td>Parul Jain<div class="sub">fixed today</div></td>
+            <td>Verifier<div class="sub">auto</div></td>
           </tr>`)
           .join('')}</tbody>
       </table></div>`
@@ -457,8 +457,115 @@ function listHTML() {
   </div>`;
 }
 
+/* ---------- per ticket case data (sample, invented, stable per ticket) ---------- */
+const FIRST = ['Suresh', 'Meena', 'Rakesh', 'Anita', 'Vijay', 'Pooja', 'Nitin', 'Kavita', 'Ashok', 'Rekha', 'Sameer', 'Divya'];
+const REL = ['Wife', 'Husband', 'Mother', 'Father', 'Son', 'Daughter'];
+const OCC = ['Self employed', 'Salaried - private', 'Business owner', 'Salaried - government', 'Retired'];
+const EDU = ['HSC', 'Graduate', 'Post graduate', 'SSC'];
+const CITIES = ['Pune', 'Mumbai', 'Nagpur', 'Nashik', 'Thane', 'Surat', 'Ahmedabad', 'Indore'];
+const PAYMODE = ['Yearly', 'Half yearly', 'Monthly', 'Quarterly'];
+const PLANWORD = ['SMART', 'PRIME', 'CLASSIC', 'SECURE'];
+const RIDER = ['None', 'Critical illness rider', 'Accidental death rider'];
+const Q6 = [
+  'Do you agree with all the terms and conditions mentioned in the policy document/illustration?',
+  'This will be a completely fresh and new policy, which will not be clubbed with or have any link to any of your old or existing policies.',
+  'You will be getting only those benefits that are mentioned in the policy document/illustration.',
+  'Were the benefits explained to you limited only to those mentioned in your policy document/illustration, with no additional offers such as a cashless card, gold coin, overdraft facility, cashback, loan, EMI waiver, or any other benefit?',
+  'Is it correct that you have not been instructed by anyone to withhold any benefit or offer from us during this verification call?',
+  'Have you received the policy document?',
+];
+const EXTRA = new Map();
+
+function idxOf(t) {
+  const i = tickets.findIndex((x) => x.id === t.id);
+  return i < 0 ? 0 : i;
+}
+
+function inr(v) {
+  const s = String(v);
+  if (s.length <= 3) return '₹' + s;
+  const last3 = s.slice(-3);
+  const rest = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return '₹' + rest + ',' + last3;
+}
+
+function extra(t) {
+  if (EXTRA.has(t.id)) return EXTRA.get(t.id);
+  const n = idxOf(t);
+  const p2 = (v) => String(v).padStart(2, '0');
+  const surname = (t.customer || 'Customer').split(' ').slice(-1)[0];
+  const dob = `${p2(1 + (n % 27))}/${p2(1 + (n % 11))}/${1972 + (n % 20)}`;
+  const mobRaw = '9' + String(820000000 + n * 137911).slice(0, 9);
+  const mob = '+91 ' + mobRaw.slice(0, 5) + ' ' + mobRaw.slice(5);
+  const pan = 'BTLPM' + (4921 + n * 13) + 'K';
+  const father = FIRST[n % FIRST.length] + ' ' + surname;
+  const slug = (t.customer || 'customer').toLowerCase().replace(/[^a-z]/g, '').slice(0, 10);
+  const email = slug + (10 + (n % 80)) + '@gmail.com';
+  const ome = 'OME' + (11899156 - n * 137);
+  const city = CITIES[n % CITIES.length];
+  const regionShort = String(t.region || '').split('-')[0].trim();
+  const verified = ['Auditor Verified', 'System Verified', 'WC Verified'].indexOf(t.pivcStatus) >= 0 || t.wcStatus === 'WC Verified';
+  const notVerified = t.pivcStatus === 'Auditor Not Verified' || t.wcStatus === 'WC Rejected';
+  const lifeSame = n % 3 !== 0;
+  const x = {
+    ome,
+    misLanguage: n % 3 === 0 ? 'Hindi' : 'English',
+    chose: ['—', 'Online', 'WhatsApp', 'Call back'][n % 4],
+    dob,
+    mob,
+    altMob: n % 3 === 0 ? '—' : '+91 9' + String(760000000 + n * 9137).slice(0, 9),
+    email,
+    pan,
+    father,
+    address: `${['S/O', 'W/O', 'D/O'][n % 3]} ${father}, ${city.toUpperCase()} ROAD, WARD NO ${(n % 40) + 1}, ${regionShort.toUpperCase()}, INDIA`,
+    nationality: 'Indian',
+    nri: '—',
+    life: lifeSame
+      ? { name: t.customer, dob, mob: '—', pan: '—', email }
+      : { name: FIRST[(n + 4) % FIRST.length] + ' ' + surname, dob: `${p2(1 + (n % 20))}/0${1 + (n % 9)}/${1980 + (n % 15)}`, mob: '+91 9' + String(810000000 + n * 7717).slice(0, 9), pan: 'CQTPK' + (3311 + n * 7) + 'M', email: '—' },
+    nominee: {
+      name: FIRST[(n + 6) % FIRST.length] + ' ' + surname,
+      dob: `${p2(1 + (n % 26))}/0${1 + (n % 9)}/${1985 + (n % 15)}`,
+      relation: REL[n % REL.length],
+    },
+    payMode: PAYMODE[n % PAYMODE.length],
+    plan: t.company.split(' ')[0].toUpperCase() + ' ' + PLANWORD[n % PLANWORD.length],
+    variant: n % 4 === 0 ? '—' : 'Variant ' + (1 + (n % 3)),
+    term: [15, 20, 25, 30][n % 4] + ' years',
+    ppt: [5, 7, 10, 13][n % 4] + ' years',
+    pptMode: '—',
+    rider: RIDER[n % RIDER.length],
+    logDate: t.entryDate,
+    startDate: n % 3 === 0 ? '—' : t.entryDate,
+    issueDate: t.entryDate,
+    sumAssured: inr([500000, 1000000, 2500000, 5000000, 7500000][n % 5]),
+    netPremium: inr([12000, 24000, 36000, 48000, 60000][n % 5]),
+    grossPremium: inr([12500, 24500, 36500, 48500, 60500][n % 5]),
+    existingCustomer: t.existingCustomer || 'No',
+    interstate: t.inState === 'Yes' ? 'No' : 'Yes',
+    occupation: OCC[n % OCC.length],
+    education: EDU[n % EDU.length],
+    income: inr([300000, 600000, 900000, 1200000, 1800000][n % 5]),
+    rmPhone: '9' + String(841482359 + n * 3).slice(0, 9),
+    rmMail: slug + '.rm@probusinsurance.com',
+    pospPhone: '9' + String(977472193 + n * 7).slice(0, 9),
+    pospMail: slug + '.posp@gmail.com',
+    verified,
+    notVerified,
+    calls: t.hasPivc ? (n % 3) : 0,
+    link: `https://pivc.probusinsurance.com/pivc/${ome}POL${String(29148 + n * 7)}`,
+    opened: verified ? '1 time' : '—',
+    failedLogins: verified ? 0 : n % 2,
+    expiry: 'no expiry',
+  };
+  EXTRA.set(t.id, x);
+  return x;
+}
+
+/* ---------- remark log: remarks and customer updates in one running log ---------- */
 function logHTML(t) {
-  const items = [...t.remarks].sort((a, b) => (a.at < b.at ? 1 : -1));
+  const items = [...t.remarks, ...(t.updates || []).map((u) => ({ at: u.at, by: 'Customer', role: 'customer', kind: 'update', tag: 'Customer update', text: u.text }))]
+    .sort((a, b) => (a.at < b.at ? 1 : -1));
   if (!items.length) return `<div class="empty">No remarks on this case yet.</div>`;
   return `<div class="log">${items
     .map((r) => {
@@ -493,94 +600,291 @@ function logHTML(t) {
     .join('')}</div>`;
 }
 
+if (!('zoom' in state)) state.zoom = null;
+
+function tile(kind, x, t) {
+  if (kind === 'pan') {
+    return `<div class="thumb pancard">
+      <div class="panhead">INCOME TAX DEPARTMENT<br><span>GOVT. OF INDIA</span></div>
+      <div class="panlabel">Permanent Account Number</div>
+      <div class="panno">${esc(x.pan)}</div>
+      <div class="panrow"><span>Name</span><b>${esc(t.customer.toUpperCase())}</b></div>
+      <div class="panrow"><span>Date of Birth</span><b>${esc(x.dob)}</b></div>
+      <div class="panrow"><span>Signature</span><i class="sig"></i></div>
+    </div>`;
+  }
+  if (kind === 'photo') {
+    return `<div class="thumb photocard"><div class="phinit">${esc(t.customer.split(' ').map((w) => w[0]).join('').slice(0, 2))}</div><div class="phcap">Customer photo · sample</div></div>`;
+  }
+  return `<div class="thumb videocard"><div class="playtri"></div><div class="phcap">Live check · 0:12 · sample</div></div>`;
+}
+
+function zoomHTML() {
+  if (!state.zoom) return '';
+  const t = ticketById(state.id);
+  if (!t) return '';
+  const x = extra(t);
+  const z = state.zoom;
+  return `<div class="overlay" id="zoomoverlay">
+    <div class="zoomwrap">
+      <div class="zoomhead">
+        <span>${z.kind === 'pan' ? 'PAN card' : z.kind === 'photo' ? 'Customer photo' : 'Live check video'} · ${esc(t.customer)}</span>
+        <span class="spacer"></span>
+        <button class="btn small ghost" data-rot="1">${ICON.rot || '⟳'} Rotate</button>
+        <button class="icon-btn" id="zoom-x" title="Close">✕</button>
+      </div>
+      <div class="zoombody"><div class="zoominner" style="transform:rotate(${z.rot}deg)">${tile(z.kind, x, t)}</div></div>
+    </div>
+  </div>`;
+}
+
+/* ---------- ticket detail, in the order of the product case page ---------- */
 function detailHTML(t) {
   const r = role();
   const rights = r.rights;
+  const x = extra(t);
+  const canDl = !!rights.download;
+  const ro = !rights.remark;
   const resends = [...t.resends].sort((a, b) => (a.at < b.at ? 1 : -1));
-  const linkBlock = t.hasPivc
-    ? `<div class="card side">
-        <div class="card-head"><div class="card-title">Link and resends</div></div>
-        <div class="card-body">
-          <div class="sent">First sent <b>${esc(fmtDateTime(t.linkSentAt))}</b></div>
-          <div class="sent tiny muted">Sent ${1 + t.resends.length} time${t.resends.length ? 's' : ''} in total</div>
-          ${
-            rights.resend
-              ? `<button class="btn primary mt8" id="btn-resend" style="width:100%;justify-content:center">${ICON.send} Resend link</button>
-                 <div class="tiny muted mt6">Asks for the reason first; the reason is saved in the remark log.</div>`
-              : `<div class="ro-lock mt8">${ICON.lock} Read only. Compliance cannot resend the link.</div>`
-          }
-          <div class="hist">
-            <div class="sectionlabel" style="padding:6px 0 2px">Resend history</div>
-            ${
-              resends.length
-                ? resends
-                    .map(
-                      (x) => `<div class="histitem">
-                        <div class="t">${esc(fmtDateTime(x.at))} <span class="pill slate" style="font-size:9.5px">${esc(x.role)}</span> ${esc(x.by)}</div>
-                        <div class="r">${esc(x.reason)}</div>
-                      </div>`
-                    )
-                    .join('')
-                : `<div class="tiny muted" style="padding:4px 0">No resends yet.</div>`
-            }
+  const omeDigits = x.ome.replace('OME', '');
+  const dlOrLock = (what) =>
+    canDl
+      ? `<a class="dl linkish" href="#" data-inert="Download ${esc(what)}">${ICON.dl} Download</a>`
+      : `<span class="dl tiny muted">Download not allowed</span>`;
+
+  /* header */
+  const header = `<div class="card dhead">
+    <div class="dhrow">
+      <div style="min-width:0">
+        <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
+        <div class="dhname">${esc(t.customer.toUpperCase())} ${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
+        <div class="dhmeta">
+          <span class="mono">${esc(x.ome)}</span><span class="sep">·</span>
+          <span>${esc(t.company.toUpperCase())}</span><span class="sep">·</span>
+          <span>${esc(t.product.toUpperCase())}</span><span class="sep">·</span>
+          <span>MIS language: ${esc(x.misLanguage)}</span><span class="sep">·</span>
+          <span>Customer chose: ${esc(x.chose)}</span>
+        </div>
+        <details class="tl">
+          <summary>${ICON.clock || '◷'} Timeline</summary>
+          <div class="tlbody">
+            ${auditRows(t, x)
+              .map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`)
+              .join('')}
           </div>
-        </div>
-      </div>`
-    : '';
+        </details>
+      </div>
+      <div class="dhact">
+        <span class="cochip"><b>${esc(t.company.split(' ').map((w) => w[0]).join('').slice(0, 2))}</b>${esc(t.company)}</span>
+        ${
+          ro
+            ? `<button class="btn danger" disabled>Reset &amp; new link</button>
+               <button class="btn ghost" disabled>Move to WC</button>`
+            : `<button class="btn danger" id="btn-resend-top">Reset &amp; new link</button>
+               <button class="btn ghost" data-inert="Move to WC">Move to WC</button>`
+        }
+        ${canDl ? `<button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
+      </div>
+    </div>
+    <div class="dhassign">
+      Assigned to <span class="assignbox">Verifier</span>
+      <span class="tiny muted">by System (round-robin) · ${esc(fmtDateTime(t.entryDate))}</span>
+      ${t.hasPivc ? '' : `<span class="pill slate" style="margin-left:8px">WC ticket · no PIVC case</span>`}
+    </div>
+  </div>`;
 
-  const recordingBlock = t.hasPivc
-    ? `<div class="card side">
-        <div class="card-head"><div class="card-title">Call recording</div><span class="spacer"></span><span class="pill slate" style="font-size:9.5px">Sample tone</span></div>
-        <div class="card-body">
-          <div class="tiny muted">Verification call, ${esc(t.customer)} · 0:12</div>
-          <audio controls src="recording-sample.wav" preload="none"></audio>
-          <div class="flex mt6">
-            <a class="btn small ghost" href="recording-sample.wav" download="sample-recording.wav">${ICON.dl} Download recording</a>
-            <span class="tiny muted">${rights.download ? 'Download allowed for this view' : 'Download not allowed'}</span>
+  /* caller disposition */
+  const disp = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Caller disposition – PIVC status</div>
+      <div class="nowline">Now: <b>${esc(t.hasPivc ? t.pivcStatus : '—')}</b>. The new status and the reason are sent to the portal and mailed to the RM / POSP.</div>
+      <div class="radios">
+        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Verified" ${ro ? 'disabled' : ''}> Verified</label>
+        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Not Verified" ${ro ? 'disabled' : ''}> Not Verified</label>
+        <label class="${ro ? 'dis' : ''}"><input type="radio" name="disp" value="Non Contactable" ${ro ? 'disabled' : ''}> Non Contactable</label>
+      </div>
+      <textarea id="disp-reason" class="dispbox" ${ro ? 'disabled' : ''} placeholder="Reason (e.g. another person is in the video / corrections confirmed with the insurer)">${t.hasPivc ? esc((((t.remarks.filter((m) => m.role === 'caller' && m.kind === 'system').slice(-1)[0] || {}).text) || '').replace(/^Marked [^.]+\.\s*Reason:\s*/i, '')) : ''}</textarea>
+      <div class="flex mt8">
+        ${ro
+          ? `<button class="btn primary" disabled>Save status &amp; send mail</button>
+             <span class="ro-lock">${ICON.lock} Read only. Compliance cannot change a status.</span>`
+          : `<button class="btn primary" id="btn-save-disp">Save status &amp; send mail</button>
+             <span class="tiny muted">Saved against ${esc(r.person)} with the date and time, and added to the remark log.</span>`}
+      </div>
+    </div>
+  </div>`;
+
+  /* customer link */
+  const sends = [{ at: t.linkSentAt, e: 'Sent', w: 'Sent' }, ...resends.map((z) => ({ at: z.at, e: 'Sent', w: 'Sent' }))].sort((a, b) => (a.at < b.at ? 1 : -1));
+  const link = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Customer link</div>
+      <div class="linkrow">
+        <input class="linkinput mono" id="cust-link" value="${esc(x.link)}" readonly>
+        <button class="btn ghost" id="btn-copy">Copy</button>
+        <button class="btn dark" data-inert="Open customer link">Open</button>
+      </div>
+      <div class="tiny muted mt6">Status <b class="green">Active</b> · ${esc(x.expiry)} · opened ${esc(x.opened)} · failed logins ${esc(String(x.failedLogins))}</div>
+      <div class="flex mt8" style="gap:10px">
+        ${
+          ro
+            ? `<button class="btn small ghost" disabled>Send mail</button><span class="tiny muted">Mail to ${esc(x.email)}</span>
+               <button class="btn small ghost" disabled>Send WhatsApp</button><span class="tiny muted">WhatsApp to the customer's mobile</span>`
+            : `<button class="btn small ghost" id="btn-sendmail">${ICON.send} Send mail</button><span class="tiny muted">Mail to ${esc(x.email)}</span>
+               <button class="btn small ghost" id="btn-sendwa">${ICON.send} Send WhatsApp</button><span class="tiny muted">WhatsApp to the customer's mobile</span>`
+        }
+      </div>
+      <div class="sect mt10">Link sent · newest first</div>
+      <table class="tbl sendtbl">
+        <thead><tr><th style="width:34%"></th><th>Email</th><th>WhatsApp</th></tr></thead>
+        <tbody>${sends.map((s) => `<tr><td class="mono">${esc(fmtDateTime(s.at))}</td><td>${s.e}</td><td>${s.w}</td></tr>`).join('')}</tbody>
+      </table>
+      <div class="tiny muted mt6">First sent ${esc(fmtDateTime(t.linkSentAt))} · sent ${1 + resends.length} time${resends.length ? 's' : ''} in total. Reasons are kept in the remark log.</div>
+    </div>
+  </div>`;
+
+  /* identity */
+  const identity = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Identity check – PAN card · photo · video</div>
+      <div class="tiles">
+        ${['pan', 'photo', 'video'].map((k) => `<div class="tile">
+          ${tile(k, x, t)}
+          <div class="tileacts">
+            <button class="linkish" data-zoom="${k}">Full screen</button>
+            <button class="linkish" data-zoom="${k}" data-rot="1">Rotate</button>
           </div>
-        </div>
-      </div>`
-    : '';
+          <div class="tilecap">${k === 'pan' ? 'PAN card (on record)' : k === 'photo' ? 'Photo (on record)' : 'Live check video'}</div>
+        </div>`).join('')}
+      </div>
+      <div class="match">
+        <div class="matchhead">PAN card vs policy entry <span class="pill green">${x.verified ? 'all match' : x.notVerified ? '1 mismatch' : 'not checked yet'}</span></div>
+        <div class="matchrow"><span>PAN Number</span><b class="mono">${esc(x.pan)}</b><span class="ok">${x.verified ? '✓' : x.notVerified ? '✗' : '·'} (proposer)</span></div>
+        <div class="matchrow"><span>Name</span><b>${esc(t.customer.toUpperCase())}</b><span class="ok">${x.verified || x.notVerified ? '✓' : '·'}</span></div>
+        <div class="matchrow"><span>Father's name</span><b>${esc(x.father)}</b><span class="mut">·</span></div>
+        <div class="matchrow"><span>Date of Birth</span><b>${esc(x.dob)}</b><span class="ok">${x.verified ? '✓' : x.notVerified ? '✗' : '·'}</span></div>
+        <div class="matchrow"><span>Mobile</span><b class="mono">${esc(x.mob)}</b><span class="ok">✓ (valid; ${x.verified ? 'customer logged in' : 'customer has not logged in yet'})</span></div>
+      </div>
+    </div>
+  </div>`;
 
-  const docsBlock = t.hasPivc
-    ? `<div class="card side">
-        <div class="card-head"><div class="card-title">Documents</div></div>
-        <div class="card-body">
-          ${t.docs
-            .map(
-              (d) => `<div class="docrow">
-                <span class="nm">${esc(d.name)}</span>
-                <span class="st">${d.state === 'ok' ? pill('On record') : `<span class="pill red">${esc(d.status)}</span>`}</span>
-                ${d.state === 'ok' ? `<a class="dl linkish" href="#" data-inert="Download ${esc(d.name)}">Download</a>` : `<span class="dl tiny muted">—</span>`}
-              </div>`
-            )
-            .join('')}
-        </div>
-      </div>`
-    : '';
+  /* portal data */
+  const row = (k, v, mono) => `<div class="pr"><span class="pk">${esc(k)}</span><span class="pv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
+  const portal = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Policy data (from the portal)</div>
+      <div class="subsect">Proposer details</div>
+      <div class="pgrid">
+        ${row('Name', t.customer.toUpperCase())}
+        ${row('Date of Birth', x.dob)}
+        ${row('Mobile Number', x.mob, 1)}
+        ${row('Alternate Mobile Number', x.altMob, 1)}
+        ${row('Email', x.email)}
+        ${row('Address', x.address)}
+        ${row('PAN Number', x.pan, 1)}
+        ${row('Nationality', x.nationality)}
+        ${row('NRI Mobile Number', x.nri)}
+      </div>
+      <div class="subsect">Life assured details</div>
+      <div class="pgrid">
+        ${row('Life Assured Name', x.life.name.toUpperCase())}
+        ${row('Life Assured Date of Birth', x.life.dob)}
+        ${row('Life Assured Mobile Number', x.life.mob, 1)}
+        ${row('Life Assured PAN Number', x.life.pan, 1)}
+        ${row('Life Assured Email', x.life.email)}
+      </div>
+      <div class="subsect">Nominee</div>
+      <div class="pgrid">
+        ${row('Name', x.nominee.name.toUpperCase())}
+        ${row('Date of Birth', x.nominee.dob)}
+        ${row('Relation', x.nominee.relation)}
+      </div>
+      <div class="subsect">Policy details</div>
+      <div class="pgrid">
+        ${row('Application Number', t.appNo, 1)}
+        ${row('Policy Number', t.policyNo, 1)}
+        ${row('Product', t.product)}
+        ${row('Sub Product', t.subProduct)}
+        ${row('Company', t.company)}
+        ${row('Paying Mode', x.payMode)}
+        ${row('Plan', x.plan)}
+        ${row('Variant', x.variant)}
+        ${row('Policy Term', x.term)}
+        ${row('Premium Paying Term', x.ppt)}
+        ${row('PPT Mode', x.pptMode)}
+        ${row('Rider', x.rider)}
+        ${row('Log date', fmtDate(x.logDate))}
+        ${row('Start date', x.startDate === '—' ? '—' : fmtDate(x.startDate))}
+        ${row('Issue date', x.issueDate === '—' ? '—' : fmtDate(x.issueDate))}
+        ${row('Sum Assured', x.sumAssured)}
+        ${row('Net Premium', x.netPremium)}
+        ${row('Gross Premium', x.grossPremium)}
+        ${row('Existing customer', x.existingCustomer)}
+        ${row('Interstate', x.interstate)}
+      </div>
+      <div class="subsect">Other details</div>
+      <div class="pgrid">
+        ${row('Region', t.region)}
+        ${row('Division', t.division)}
+        ${row('Occupation', x.occupation)}
+        ${row('Qualification', x.education)}
+        ${row('Annual income', x.income)}
+        <div class="pr"><span class="pk">RM</span><span class="pv">${esc(t.rm.toUpperCase())}<div class="sub">${esc(x.rmPhone)} &nbsp; ${esc(x.rmMail)}</div></span></div>
+        <div class="pr"><span class="pk">POSP</span><span class="pv">${esc(t.partner.toUpperCase())}<div class="sub">${esc(x.pospPhone)} &nbsp; ${esc(x.pospMail)}</div></span></div>
+      </div>
+    </div>
+  </div>`;
 
-  const updatesBlock = t.hasPivc
-    ? `<div class="card">
-        <div class="card-head"><div class="card-title">What the customer updated</div>
-          <span class="spacer"></span><span class="tiny muted">${t.updates.length ? t.updates.length + ' update(s)' : 'Nothing yet'}</span></div>
-        <div class="card-body">
-          ${
-            t.updates.length
-              ? `<div class="log">${t.updates
-                  .map(
-                    (u) => `<div class="logitem" style="padding:7px 0">
-                      <div class="logav cust">CU</div>
-                      <div><div class="loghead"><span class="who">Customer</span><span class="when">${esc(fmtDateTime(u.at))}</span></div>
-                      <div class="logtext">${esc(u.text)}</div></div>
-                    </div>`
-                  )
-                  .join('')}</div>`
-              : `<div class="tiny muted">The customer has not updated anything from the link yet.</div>`
-          }
-        </div>
-      </div>`
-    : '';
+  /* mandatory questions */
+  const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
+  const qs = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Mandatory questions</div>
+      <table class="tbl">
+        <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
+        <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
+      </table>
+    </div>
+  </div>`;
 
+  /* checks */
+  const state_ = (ok, text) => (ok ? `<span class="pill green">${esc(text)}</span>` : `<span class="mut">${esc(text)}</span>`);
+  const checks = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Checks</div>
+      <div class="checks">
+        <div class="chk"><span class="ck">Login – PAN card scan</span><span class="cv">${state_(x.verified, x.verified ? 'Logged in · ' + fmtDateTime(t.linkSentAt) : 'Not logged in yet.')}</span></div>
+        <div class="chk"><span class="ck">T&amp;C – customer consent</span><span class="cv">${state_(x.verified, x.verified ? 'Accepted · ' + fmtDateTime(t.linkSentAt) : 'Not accepted yet.')}</span></div>
+        <div class="chk"><span class="ck">Live check – live person + spoken line</span><span class="cv">${state_(x.verified, x.verified ? 'Recorded · 0:12' : 'Not recorded yet.')}</span></div>
+        <div class="chk"><span class="ck">Customer queries</span><span class="cv">${x.notVerified ? '1 query: "The nominee name is spelled wrong in the policy."' : 'No queries raised.'}</span></div>
+      </div>
+    </div>
+  </div>`;
+
+  /* phone calls */
+  const calls = `<div class="card">
+    <div class="card-body">
+      <div class="sect">Phone calls with the customer</div>
+      <div class="tiny muted">Upload the recording of your call with the customer (from your phone's call recorder). Saved in the system for callers and admins.</div>
+      <div class="flex mt8">
+        ${ro ? `<button class="btn small ghost" disabled>Upload recording</button>` : `<button class="btn small ghost" data-inert="Upload recording">Upload recording</button>`}
+        <span class="tiny muted">${x.calls ? `${x.calls} recording${x.calls > 1 ? 's' : ''} on file (0:48${x.calls > 1 ? ' and 1:12' : ''}) · caller not shown` : 'No calls saved yet.'}</span>
+      </div>
+      ${x.calls ? `<div class="callrec">
+        <div class="tiny muted">Verification call with the customer · 0:12 · sample tone</div>
+        <audio controls src="recording-sample.wav" preload="none"></audio>
+        <div class="flex mt6">${canDl ? `<a class="btn small ghost" href="recording-sample.wav" download="sample-recording.wav">${ICON.dl} Download recording</a>` : `<span class="tiny muted">Download not allowed in this view</span>`}</div>
+      </div>` : ''}
+      <div class="sect mt10">Note on the call (optional)</div>
+      <textarea id="call-note" class="dispbox" style="min-height:54px" ${ro ? 'disabled' : ''} placeholder="Anything the next person should know before calling the customer.">${esc(t.callNote || '')}</textarea>
+      <div class="flex mt6">
+        ${ro ? `<button class="btn small" disabled>Save note</button>` : `<button class="btn small" id="btn-save-note">Save note</button>`}
+        <span class="tiny muted">The note does not name the caller.</span>
+      </div>
+    </div>
+  </div>`;
+
+  /* remarks */
   const composer = rights.remark
     ? `<div class="composer">
         <textarea id="remark-text" placeholder="Add a remark for RM, VRM, SPOC and compliance to read. Example: correction received, re-call scheduled for 15 Dec 11:00."></textarea>
@@ -589,86 +893,92 @@ function detailHTML(t) {
           <span class="hint">Saved against ${esc(r.person)} with the date and time.</span>
         </div>
       </div>`
-    : `<div class="composer"><div class="ro-lock">${ICON.lock} Read only. Compliance can read every remark and download the recording, but cannot add a remark.</div></div>`;
-
-  return `
-  <div class="detail-top card" style="padding:11px 14px">
-    <div style="min-width:0;flex:1">
-      <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
-      <div class="dname">${esc(t.customer)} ${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
-      <div class="dmeta">
-        <span class="mono">${esc(tno(t))}</span><span class="sep">·</span>
-        <span class="mono">${esc(t.crmId || '—')}</span><span class="sep">·</span>
-        <span class="mono">${esc(t.policyNo)}</span><span class="sep">·</span>
-        <span>${esc(t.company)}</span><span class="sep">·</span>
-        <span>${esc(t.product)} / ${esc(t.subProduct)}</span><span class="sep">·</span>
-        <span>${esc(t.region)}</span>
-      </div>
-    </div>
-    <div class="flex">
-      ${t.hasPivc && rights.resend ? `<button class="btn primary" id="btn-resend-top">${ICON.send} Resend link</button>` : ''}
-      <button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>
-    </div>
-  </div>
-
-  <div class="dgrid mt10">
-    <div class="stack">
-      <div class="card">
-        <div class="card-head"><div class="card-title">Case details</div>
-          <span class="spacer"></span>
-          <span class="tiny muted">Allocated to <b>Parul Jain</b> · assigned ${esc(fmtDate(t.entryDate))}</span></div>
-        <div class="card-body">
-          <div class="kv">
-            <div><div class="k">Policy no</div><div class="v mono">${esc(t.policyNo)}</div></div>
-            <div><div class="k">Application no</div><div class="v mono">${esc(t.appNo)}</div></div>
-            <div><div class="k">Company</div><div class="v">${esc(t.company)}</div></div>
-            <div><div class="k">Product</div><div class="v">${esc(t.product)} / ${esc(t.subProduct)}</div></div>
-            <div><div class="k">Region</div><div class="v">${esc(t.region)}</div></div>
-            <div><div class="k">Division</div><div class="v mut">${esc(t.division)}</div></div>
-            <div><div class="k">Partner</div><div class="v">${esc(t.partner)}<div class="sub">${esc(t.partnerCode)}</div></div></div>
-            <div><div class="k">RM</div><div class="v">${esc(t.rm)}</div></div>
-            <div><div class="k">WC status</div><div class="v">${pill(t.wcStatus)}</div></div>
-            <div><div class="k">Waiver status</div><div class="v mut">${esc(t.waiver)}</div></div>
-            <div><div class="k">Entry date</div><div class="v mut">${esc(fmtDate(t.entryDate))}</div></div>
-            <div><div class="k">Method</div><div class="v mut">${esc(t.method)}</div></div>
-            <div><div class="k">Existing customer</div><div class="v mut">${esc(t.existingCustomer)}</div></div>
-            <div><div class="k">In state</div><div class="v mut">${esc(t.inState)}</div></div>
-            <div><div class="k">Allocation</div><div class="v">Parul Jain</div></div>
-          </div>
-          ${
-            t.hasPivc
-              ? `<div class="note mt10"><span class="x">!</span><div><b>WC remark:</b> ${esc(t.wcRemark)} · <b>PIVC remark:</b> ${esc(
-                  (t.remarks.find((x) => x.kind === 'system') || {}).text || '—'
-                )}</div></div>`
-              : `<div class="note mt10"><span class="x">i</span><div>No PIVC case on this policy. It shows here because it is a WC ticket; the PIVC columns stay empty.</div></div>`
-          }
-        </div>
-      </div>
-
-      ${updatesBlock}
-
-      <div class="card">
-        <div class="card-head"><div class="card-title">Remarks</div>
-          <span class="spacer"></span>
-          <span class="tiny muted">Why a case was marked not verified, what the partner corrected, why a link was resent</span></div>
-        <div class="card-body" style="padding:2px 12px">${logHTML(t)}</div>
-        ${composer}
-      </div>
-    </div>
-
-    <div class="stack side">
-      ${linkBlock}
-      ${recordingBlock}
-      ${docsBlock}
-      <div class="card side">
-        <div class="card-head"><div class="card-title">Allocation</div></div>
-        <div class="card-body">
-          <div class="sent">Assigned to <b>Parul Jain</b></div>
-          <div class="tiny muted mt6">Ticket allocation is shown here for the demo. Dynamic allocation is not built.</div>
-        </div>
-      </div>
-    </div>
+    : `<div class="composer"><div class="ro-lock">${ICON.lock} Read only. Compliance can read every remark and download the documents, but cannot add a remark.</div></div>`;
+  const remarks = `<div class="card">
+    <div class="card-head"><div class="card-title">Remarks</div>
+      <span class="spacer"></span>
+      <span class="tiny muted">Why a case was marked not verified, what the partner corrected, why a link was resent</span></div>
+    <div class="card-body" style="padding:2px 12px">${logHTML(t)}</div>
+    ${composer}
   </div>`;
+
+  /* collapsed sections */
+  const audit = auditRows(t, x);
+  const api = apiRows(t, x);
+  const portalSec = `<details class="sec">
+    <summary><span class="sect">Portal</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
+    <div class="secbody">
+      <div class="pr"><span class="pk">Source</span><span class="pv">Portal API · OfflineEntryId ${esc(omeDigits)}</span></div>
+      <div class="pr"><span class="pk">Proposal document</span><span class="pv">ProposalProof_${esc(x.ome)}.pdf · 42 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('proposal')}</span></div>
+      <div class="pr"><span class="pk">Policy document</span><span class="pv">${x.verified ? `Policy_${esc(t.policyNo)}.pdf · 186 KB · received ${esc(fmtDateTime(t.linkSentAt))} ${dlOrLock('policy document')}` : 'Not received'}</span></div>
+      <div class="pr"><span class="pk">Policy illustration</span><span class="pv">Illustration_${esc(x.ome)}.pdf · 2,720 KB · received ${esc(fmtDateTime(t.entryDate))} ${dlOrLock('illustration')}</span></div>
+      <div class="pr"><span class="pk">Status for the portal</span><span class="pv">${esc(t.hasPivc ? t.pivcStatus : '—')} · sending ON</span></div>
+      <table class="tbl mt8">
+        <thead><tr><th>Queued</th><th>State</th><th>Code</th><th>Tries</th><th>Note</th></tr></thead>
+        <tbody>
+          <tr><td class="mono">${esc(fmtDateTime(t.entryDate))}</td><td>sent</td><td>1</td><td>1</td><td>PIVC status updated successfully!</td></tr>
+          ${resends.length ? `<tr><td class="mono">${esc(fmtDateTime(resends[0].at))}</td><td>sent</td><td>1</td><td>1</td><td>Link resent on mail and WhatsApp</td></tr>` : ''}
+        </tbody>
+      </table>
+    </div>
+  </details>`;
+
+  const collapsibles = `<div class="card collapsecard">
+    <details class="sec">
+      <summary><span class="sect">Audit (${audit.length})</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
+      <div class="secbody">
+        <div class="tiny muted" style="margin-bottom:6px">Every change to this case by the team, the customer or PIVC: date, time, who changed what, newest first.</div>
+        <table class="tbl"><thead><tr><th style="width:190px">When</th><th style="width:150px">Who</th><th>What changed</th></tr></thead>
+          <tbody>${audit.map((a) => `<tr><td class="mono">${esc(fmtDateTime(a.when))}</td><td>${esc(a.who)}</td><td>${esc(a.what)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </details>
+    <details class="sec">
+      <summary><span class="sect">API history (offline MIS) (${api.length})</span><span class="spacer"></span><span class="cnt">Show ▾</span></summary>
+      <div class="secbody">
+        <div class="tiny muted" style="margin-bottom:6px">Every time the offline MIS sent this policy through the API: what changed, the documents, what happened to the customer's link and what changed on the dashboard / portal, newest first.</div>
+        <table class="tbl"><thead><tr><th style="width:180px">When</th><th>What changed</th><th style="width:200px">Documents</th><th style="width:190px">Customer link</th><th style="width:190px">Dashboard / portal</th></tr></thead>
+          <tbody>${api.map((a) => `<tr><td class="mono">${esc(fmtDateTime(a.when))}</td><td>${esc(a.changed)}</td><td>${esc(a.docs)}</td><td>${esc(a.link)}</td><td>${esc(a.effect)}</td></tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </details>
+    ${portalSec}
+  </div>`;
+
+  return `<div class="dwrap">
+    ${header}
+    ${disp}
+    ${link}
+    ${identity}
+    ${portal}
+    ${qs}
+    ${checks}
+    ${calls}
+    ${remarks}
+    ${collapsibles}
+  </div>`;
+}
+
+function auditRows(t, x) {
+  const rows = [{ when: t.entryDate, who: 'Portal API', what: 'Case created from the offline MIS' }];
+  rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to Link Sent' });
+  t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link resent · reason saved in the remark log' }));
+  t.remarks.forEach((m) => {
+    if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: 'Status set to ' + (t.pivcStatus || 'Not Verified') + ' · reason recorded' });
+    else if (m.kind === 'resend') return;
+    else rows.push({ when: m.at, who: m.role === 'customer' ? 'customer' : m.by, what: m.tag });
+  });
+  return rows.sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 9);
+}
+
+function apiRows(t, x) {
+  const rows = [
+    { when: t.entryDate, changed: 'Case created · status Link Sent', docs: 'Proposal, illustration', link: 'Sent on email and WhatsApp', effect: 'Case queued on the dashboard' },
+  ];
+  if (t.resends.length) {
+    rows.push({ when: t.resends[0].at, changed: 'Link reset by the team', docs: '—', link: 'New link sent on email and WhatsApp', effect: 'Portal status updated' });
+  }
+  return rows.sort((a, b) => (a.when < b.when ? 1 : -1));
 }
 
 /* ---------- resend modal ---------- */
@@ -735,7 +1045,8 @@ function render() {
         </div>
       </main>
     </div>
-    ${modalHTML()}`;
+    ${modalHTML()}
+    ${zoomHTML()}`;
 
   const sw = document.getElementById('roleswitch');
   if (sw) sw.onchange = (e) => {
@@ -766,7 +1077,7 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-kpi],[data-viewmode],[data-open],[data-dl],[data-resend],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata');
+  const el = e.target.closest('[data-kpi],[data-viewmode],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-resetdata,#btn-save-disp,#btn-save-note,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.kpi) { state.kpi = el.dataset.kpi; render(); return; }
@@ -784,7 +1095,46 @@ document.addEventListener('click', (e) => {
   }
   if (el.id === 'btn-resetdata') { resetData(); return; }
   if (el.id === 'btn-back') { state.view = 'board'; state.id = null; render(); window.scrollTo(0, 0); return; }
-  if (el.id === 'btn-resend' || el.id === 'btn-resend-top') { state.resendOpen = true; render(); document.getElementById('resend-reason').focus(); return; }
+  if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
+    state.resendOpen = true; render();
+    const b = document.getElementById('resend-reason'); if (b) b.focus();
+    return;
+  }
+  if (el.dataset.zoom) { state.zoom = { kind: el.dataset.zoom, rot: el.dataset.rot ? 90 : 0 }; render(); return; }
+  if (el.dataset.rot && state.zoom) { state.zoom.rot = (state.zoom.rot + 90) % 360; render(); return; }
+  if (el.id === 'zoom-x' || (el.id === 'zoomoverlay' && e.target === el)) { state.zoom = null; render(); return; }
+  if (el.id === 'btn-copy') {
+    const inp = document.getElementById('cust-link');
+    const done = () => toast('Customer link copied.');
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(inp.value).then(done, () => { inp.select(); document.execCommand('copy'); done(); });
+    else { inp.select(); document.execCommand('copy'); done(); }
+    return;
+  }
+  if (el.id === 'btn-save-disp') {
+    const picked = document.querySelector('input[name="disp"]:checked');
+    const box = document.getElementById('disp-reason');
+    const text = (box.value || '').trim();
+    if (!picked) { toast('Pick an outcome first: Verified, Not Verified or Non Contactable.'); return; }
+    if (text.length < 8) { toast('Write the reason before saving (at least a few words).'); box.focus(); return; }
+    const t = ticketById(state.id);
+    const map = { Verified: 'Auditor Verified', 'Not Verified': 'Auditor Not Verified', 'Non Contactable': 'Non Contactable' };
+    const stageMap = { Verified: 'RESOLVED', 'Not Verified': 'IN PROGRESS', 'Non Contactable': 'FOLLOW UP' };
+    const at = nowIso();
+    t.pivcStatus = map[picked.value];
+    t.stage = stageMap[picked.value];
+    t.remarks.push({ at, by: role().person, role: role().label, kind: 'system', tag: 'Status change', text: `Marked ${picked.value}. Reason: ${text}` });
+    save(); render();
+    toast('Status saved. The reason is in the remark log and the mail to the RM / POSP is queued.');
+    return;
+  }
+  if (el.id === 'btn-save-note') {
+    const box = document.getElementById('call-note');
+    const t = ticketById(state.id);
+    t.callNote = (box.value || '').trim();
+    save(); render();
+    toast('Note saved on the case.');
+    return;
+  }
   if (el.id === 'modal-x' || el.id === 'modal-cancel' || (el.id === 'overlay' && e.target === el)) { state.resendOpen = false; render(); return; }
   if (el.id === 'btn-remark') {
     const box = document.getElementById('remark-text');
