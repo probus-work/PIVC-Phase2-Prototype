@@ -328,7 +328,6 @@ function filtersHTML() {
           ? `<select id="f-region" disabled title="Region Admin only sees their own region"><option>${esc(role().region)}</option></select>`
           : `<select id="f-region">${opts(uniq('region'), f.region, 'All')}</select>`
       }</div>
-      <div class="field"><label>Assign User</label><select id="f-assignUser">${opts(uniq('verifier'), f.assignUser, 'All')}</select></div>
       <div class="field"><label>Status Type</label>
         <select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select>
       </div>
@@ -352,6 +351,7 @@ function filtersHTML() {
       <span class="spacer"></span>
       <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
     </div>
+    ${kpiHTML()}
   </div>`;
 }
 
@@ -382,7 +382,6 @@ function cardHTML(t) {
       <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
       <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
-      <div class="k">${t.hasPivc ? 'Verifier' : 'Caller Name'}</div><div class="v">${esc(t.verifier)}</div>
       <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
     <div class="tc-pill">${t.hasPivc ? pill(t.pivcStatus) : pill(t.wcStatus)}</div>
@@ -429,7 +428,6 @@ function listHTML() {
           <th>Customer</th>
           <th>Company</th>
           <th>Sub product</th>
-          <th>Verifier</th>
           <th>WC status</th>
           <th>PIVC status</th>
           <th>Status type</th>
@@ -447,7 +445,6 @@ function listHTML() {
             <td><span class="cust">${esc(t.customer)}</span><div class="sub">${esc(t.region)}</div></td>
             <td>${esc(t.company)}</td>
             <td>${esc(t.subProduct)}<div class="sub">${esc(t.product)}</div></td>
-            <td>${esc(t.verifier)}</td>
             <td>${pill(t.wcStatus)}</td>
             <td>${t.hasPivc ? pill(t.pivcStatus) : `<span class="pill slate">—</span>`}</td>
             <td><span class="stagepill tone-${(STAGES.find((s) => s.key === t.stage) || STAGES[0]).tone}">${esc(t.stage)}</span></td>
@@ -460,13 +457,6 @@ function listHTML() {
   </div>`;
 }
 
-function allocationNoteHTML() {
-  return `<div class="note alloc">
-    <span class="x">!</span>
-    <div><b>Allocation is not live yet.</b> Every ticket today goes to <b>Parul Jain</b>. <b>Shipra Dubey</b> is active with nothing allocated.
-    Full allocation (round robin, by region, by load) is coming and is not built in this prototype.</div>
-  </div>`;
-}
 function logHTML(t) {
   const items = [...t.remarks].sort((a, b) => (a.at < b.at ? 1 : -1));
   if (!items.length) return `<div class="empty">No remarks on this case yet.</div>`;
@@ -478,17 +468,21 @@ function logHTML(t) {
         : r.role === 'partner' ? 'partner'
         : r.role === 'compliance' ? 'comp'
         : 'rm';
-      const initials = r.by
-        .split(' ')
-        .map((w) => w[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
+      const verifier = r.role === 'caller';
+      const who = verifier ? 'Verifier' : r.by;
+      const initials = verifier
+        ? 'V'
+        : r.by
+            .split(' ')
+            .map((w) => w[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase();
       return `<div class="logitem">
         <div class="logav ${av}">${esc(initials)}</div>
         <div style="min-width:0">
           <div class="loghead">
-            <span class="who">${esc(r.by)}</span>
+            <span class="who">${esc(who)}</span>
             <span class="pill teal" style="font-size:9.5px">${esc(r.tag)}</span>
             <span class="when">${esc(fmtDateTime(r.at))}</span>
           </div>
@@ -639,8 +633,7 @@ function detailHTML(t) {
             <div><div class="k">Method</div><div class="v mut">${esc(t.method)}</div></div>
             <div><div class="k">Existing customer</div><div class="v mut">${esc(t.existingCustomer)}</div></div>
             <div><div class="k">In state</div><div class="v mut">${esc(t.inState)}</div></div>
-            <div><div class="k">Verifier</div><div class="v">${esc(t.verifier)}</div></div>
-            <div><div class="k">Allocation</div><div class="v mut">Parul only today · dynamic allocation not built</div></div>
+            <div><div class="k">Allocation</div><div class="v">Parul Jain</div></div>
           </div>
           ${
             t.hasPivc
@@ -671,7 +664,7 @@ function detailHTML(t) {
         <div class="card-head"><div class="card-title">Allocation</div></div>
         <div class="card-body">
           <div class="sent">Assigned to <b>Parul Jain</b></div>
-          <div class="tiny muted mt6">Every case goes to Parul Jain today. Shipra Dubey is active with nothing allocated. Dynamic allocation is coming in Phase 2.</div>
+          <div class="tiny muted mt6">Ticket allocation is shown here for the demo. Dynamic allocation is not built.</div>
         </div>
       </div>
     </div>
@@ -724,8 +717,6 @@ function render() {
             : `<div class="crumb"><span>Welcome Call Life</span>${ICON.chev}<b>Tickets</b></div>
                ${rolebarHTML()}
                ${filtersHTML()}
-               ${kpiHTML()}
-               ${allocationNoteHTML()}
                <div class="viewbar">
                  <div class="seg2">
                    <button class="${state.view === 'board' ? 'on' : ''}" data-viewmode="board">Board</button>
