@@ -2,30 +2,37 @@
 
 const ROLES = {
   rm: {
-    key: 'rm', label: 'RM', person: 'Rohit Menon', initials: 'RM', title: 'RM Dashboard',
-    rights: { remark: true, resend: true, download: false },
-    line: 'Can open any ticket, add remarks and resend the link (reason required).',
+    key: 'rm', label: 'RM', person: 'Rohit Menon', initials: 'RM',
+    region: 'West - 2', branch: 'Kothrud',
+    rights: { remark: true, resend: true, download: true, watch: true },
+    line: 'Their region and branch. Open a case, comment on Under Review cases, resend the link (reason required), download the case.',
   },
-  vrm: {
-    key: 'vrm', label: 'VRM', person: 'Kavita Bhatia', initials: 'KB', title: 'VRM Dashboard',
-    rights: { remark: true, resend: true, download: false },
-    line: 'Same rights as the RM: remarks and resend, with the reason saved against the resend.',
+  spok: {
+    key: 'spok', label: 'SPOK', person: 'Nilesh Patil', initials: 'NP',
+    region: 'West - 2', branches: true,
+    rights: { remark: true, resend: true, download: false, watch: true },
+    line: 'Covers several branches in West - 2. Region and branch filters, comments on Under Review cases, resend. No download.',
   },
   region: {
-    key: 'region', label: 'Region Admin', person: 'Sandeep Kulkarni', initials: 'SK', title: 'Region Admin Dashboard',
-    region: 'West - 2',
-    rights: { remark: true, resend: true, download: false },
-    line: 'Same board as RM and VRM, limited to West - 2 tickets.',
+    key: 'region', label: 'Region Admin', person: 'Sandeep Kulkarni', initials: 'SK',
+    region: 'West - 2', branches: true,
+    rights: { remark: false, resend: true, download: false, watch: true },
+    line: 'Every branch in West - 2. Can open a case and resend the link. Cannot comment or download.',
+  },
+  partner: {
+    key: 'partner', label: 'Partner (POSP)', person: 'Sahayak Insurance Services', initials: 'SI',
+    partner: 'Sahayak Insurance Services',
+    rights: { remark: false, resend: false, download: false, watch: true },
+    line: 'View only: their own cases, the customer link and the recording to watch. No comment, no resend, no download.',
   },
   compliance: {
-    key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS', title: 'Compliance Dashboard',
-    rights: { remark: false, resend: false, download: true },
-    line: 'Read only: open a ticket, see what the customer updated, play and download the recording. No remark, resend, edit or delete.',
+    key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS',
+    rights: { remark: false, resend: false, download: true, watch: true },
+    line: 'Read only, all regions. Open a case, play the recording, download the case. No comment, no resend, no edit.',
   },
 };
 
-const ROLE_ORDER = ['rm', 'vrm', 'region', 'compliance'];
-
+const ROLE_ORDER = ['rm', 'spok', 'region', 'partner', 'compliance'];
 const STORE_KEY = 'pivc-phase2-demo-v5';
 
 /* Board columns and count strip: the PIVC status buckets, in the order the PIVC
@@ -42,13 +49,16 @@ const STAGES = [
 const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key: s.key, label: s.label })));
 
 const BLANK_FILTERS = {
-  filterOn: 'entry', from: '', to: '', subProduct: 'all', company: 'all', region: 'all',
-  division: 'all', statusType: 'all',
+  product: 'all', company: 'all', region: 'all', branch: 'all', division: 'all',
+  statusType: 'all', entryDate: '', issueDate: '', logDate: '', searchBy: 'all', q: '',
 };
 
 const state = {
   role: 'rm',
   view: 'board',
+  layout: 'cards',
+  tl: false,
+  modalMode: 'resend',
   id: null,
   kpi: 'all',
   q: '',
@@ -117,41 +127,47 @@ function ticketById(id) { return tickets.find((t) => t.id === id); }
 function tno(t) { return t.ticketNo || t.id; }
 
 /* Region Admin sees only their region. RM, VRM and Compliance see everything. */
+function branchOf(t) {
+  const p = String(t.division || '').split(' - ');
+  return p.length > 1 ? p[1] : String(t.region || '');
+}
+
+/* Who sees which cases. Partner sees only their own cases, everyone else sees
+   their region, compliance sees everything. */
 function scoped() {
   const r = role();
-  return r.region ? tickets.filter((t) => t.region === r.region) : tickets.slice();
+  if (r.partner) return tickets.filter((t) => t.partner === r.partner);
+  if (r.region) return tickets.filter((t) => t.region === r.region);
+  return tickets.slice();
 }
 
 function filterMatch(t) {
   const f = state.f;
-  const dateKey = f.filterOn === 'issue' ? t.lockDate : f.filterOn === 'log' ? t.entryDate : t.entryDate;
-  if (f.from && String(dateKey) < f.from) return false;
-  if (f.to && String(dateKey) > f.to) return false;
-  if (f.subProduct !== 'all' && t.subProduct !== f.subProduct) return false;
+  if (f.product !== 'all' && t.product !== f.product) return false;
   if (f.company !== 'all' && t.company !== f.company) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
+  if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
   if (f.division !== 'all' && t.division !== f.division) return false;
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
+  if (f.entryDate && String(t.entryDate || '').slice(0, 10) < f.entryDate) return false;
+  if (f.issueDate && String(t.lockDate || '').slice(0, 10) < f.issueDate) return false;
+  if (f.logDate && String(t.entryDate || '').slice(0, 10) < f.logDate) return false;
+  const q = String(f.q || '').trim().toLowerCase();
+  if (q) {
+    const pool =
+      f.searchBy === 'policy' ? [t.policyNo]
+      : f.searchBy === 'name' ? [t.customer]
+      : [t.policyNo, t.customer];
+    if (!pool.some((v) => String(v || '').toLowerCase().includes(q))) return false;
+  }
   return true;
 }
 
-function kpiMatch(t, key) {
-  if (key === 'all') return true;
-  return t.pivcStatus === key;
-}
-
-/* Rows after the filter card and the search box, before the KPI chip. */
 function baseRows() {
   return scoped().filter(filterMatch);
 }
 function visible() {
-  return baseRows().filter((t) => kpiMatch(t, state.kpi));
-}
-function kpiCounts() {
-  const rows = baseRows();
-  const out = {};
-  KPI.forEach((k) => { out[k.key] = rows.filter((t) => kpiMatch(t, k.key)).length; });
-  return out;
+  return baseRows();
 }
 
 const ICON = {
@@ -264,61 +280,71 @@ function opts(list, cur, allLabel) {
 
 function filtersHTML() {
   const rows = scoped();
-  const uniq = (k) => [...new Set(rows.map((t) => t[k]).filter(Boolean))];
+  const uniq = (k) => [...new Set(rows.map((t) => t[k]).filter(Boolean))].sort();
+  const branches = [...new Set(rows.map(branchOf).filter(Boolean))].sort();
+  const r = role();
   const f = state.f;
+  const dateField = (key, label) =>
+    `<div class="field"><label>${label}</label><input type="date" id="f-${key}" value="${esc(f[key])}" title="Shows cases on or after this date"></div>`;
+  const regionField =
+    r.key === 'compliance' || r.branches
+      ? `<div class="field"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
+      : r.region
+        ? `<div class="field"><label>Region</label><select disabled title="Fixed for this role"><option>${esc(r.region)}</option></select></div>`
+        : '';
+  const branchField = r.branches
+    ? `<div class="field"><label>Branch</label><select id="f-branch">${opts(branches, f.branch, 'All branches')}</select></div>`
+    : r.branch
+      ? `<div class="field"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
+      : '';
   return `
   <div class="card fcard">
     <div class="fgrid">
-      <div class="field"><label>Filter On</label>
-        <select id="f-filterOn">
-          <option value="entry" ${f.filterOn === 'entry' ? 'selected' : ''}>Entry Date</option>
-          <option value="issue" ${f.filterOn === 'issue' ? 'selected' : ''}>Issue Date</option>
-          <option value="log" ${f.filterOn === 'log' ? 'selected' : ''}>Log Date</option>
+      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
+      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
+      ${regionField}
+      ${branchField}
+      <div class="field"><label>Division</label><select id="f-division">${opts(uniq('division'), f.division, 'All')}</select></div>
+      <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
+      ${dateField('entryDate', 'Entry date')}
+      ${dateField('issueDate', 'Issue date')}
+      ${dateField('logDate', 'Log date')}
+      <div class="field"><label>Search by</label>
+        <select id="f-searchBy">
+          <option value="all" ${f.searchBy === 'all' ? 'selected' : ''}>All</option>
+          <option value="policy" ${f.searchBy === 'policy' ? 'selected' : ''}>Policy number</option>
+          <option value="name" ${f.searchBy === 'name' ? 'selected' : ''}>Name</option>
         </select>
       </div>
-      <div class="field"><label>From Date - To Date</label>
-        <div class="daterange">
-          <input type="date" id="f-from" value="${esc(f.from)}">
-          <span class="dash">to</span>
-          <input type="date" id="f-to" value="${esc(f.to)}">
-        </div>
-      </div>
-      <div class="field"><label>Sub-Product</label><select id="f-subProduct">${opts(uniq('subProduct'), f.subProduct, 'All')}</select></div>
-      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
-      <div class="field"><label>Region</label>${
-        role().region
-          ? `<select id="f-region" disabled title="Region Admin only sees their own region"><option>${esc(role().region)}</option></select>`
-          : `<select id="f-region">${opts(uniq('region'), f.region, 'All')}</select>`
-      }</div>
-      <div class="field"><label>Status Type</label>
-        <select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select>
-      </div>
-      <div class="field"><label>Division</label><select id="f-division">${opts(uniq('division'), f.division, 'All')}</select></div>
+      <div class="field"><label>Search value</label><input id="f-q" placeholder="Policy number or name" value="${esc(f.q)}"></div>
     </div>
     <div class="frow">
       <button class="btn primary" id="btn-search">Search</button>
       <button class="btn ghost" id="btn-reset">Reset</button>
       <span class="spacer"></span>
       <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
+      <div class="seg" role="group" aria-label="Cards or list">
+        <button class="segbtn ${state.layout === 'cards' ? 'on' : ''}" data-layout="cards">Cards</button>
+        <button class="segbtn ${state.layout === 'list' ? 'on' : ''}" data-layout="list">List</button>
+      </div>
     </div>
-    ${kpiHTML()}
   </div>`;
 }
 
-/* ---------- KPI chips ---------- */
-function kpiHTML() {
-  const c = kpiCounts();
-  return `<div class="kpirow">
-    ${KPI.map((k) => `<button class="kpi ${state.kpi === k.key ? 'on' : ''}" data-kpi="${k.key}">${esc(k.label)}<span class="n">${c[k.key]}</span></button>`).join('')}
-  </div>`;
+function cardActions(t) {
+  const r = role();
+  if (r.key === 'compliance') {
+    return `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>`;
+  }
+  return `<button class="btn small primary" data-open="${esc(t.id)}">Open</button>${
+    r.rights.resend ? `<button class="btn small ghost" data-resend="${esc(t.id)}">${ICON.send} Resend link</button>` : ''
+  }`;
 }
 
-/* ---------- board ---------- */
 function cardHTML(t) {
-  const canResend = role().rights.resend;
-  const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[7];
+  const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[0];
   return `
-  <article class="tcard tone-${stage.tone}" data-open="${esc(t.id)}">
+  <article class="tcard tone-${stage.tone}" ${role().key === 'compliance' ? '' : `data-open="${esc(t.id)}"`}>
     <div class="tc-top">
       <span class="tno">${esc(tno(t))}</span>
       <button class="copybtn" data-inert="Copy ticket number" title="Copy">${ICON.copy}</button>
@@ -330,15 +356,12 @@ function cardHTML(t) {
     <div class="tcf">
       <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
       <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
-      <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
+      <div class="k">Product</div><div class="v">${esc(t.product)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
       <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
     <div class="tc-pill">${pill(t.pivcStatus)}</div>
-    <div class="tc-actions">
-      <button class="btn small primary" data-open="${esc(t.id)}">Open</button>
-      ${canResend ? `<button class="btn small ghost" data-resend="${esc(t.id)}">${ICON.send} Resend link</button>` : ''}
-    </div>
+    <div class="tc-actions">${cardActions(t)}</div>
     <div class="tc-foot">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))} <span class="dot">·</span> PIVC</div>
   </article>`;
 }
@@ -353,6 +376,36 @@ function boardHTML() {
         <div class="col-body">${items.length ? items.map(cardHTML).join('') : `<div class="noitems">No tickets</div>`}</div>
       </section>`;
     }).join('')}
+  </div>`;
+}
+
+/* ---------- list view: the same rows as a dense table ---------- */
+function listHTML() {
+  const rows = visible();
+  const canDl = role().key === 'compliance';
+  return `<div class="card listcard">
+    <table class="tbl listtbl">
+      <thead><tr>
+        <th>Ticket</th><th>CRM</th><th>Customer</th><th>Policy No</th><th>Application No</th>
+        <th>Product</th><th>Company</th><th>Partner</th><th>Region / Branch</th><th>Status</th><th>Last link</th><th></th>
+      </tr></thead>
+      <tbody>
+        ${rows.length ? rows.map((t) => `<tr class="lrow" ${canDl ? '' : `data-open="${esc(t.id)}"`}>
+          <td class="mono">${esc(tno(t))}</td>
+          <td class="mono">${esc(t.crmId || '—')}</td>
+          <td><b>${esc(t.customer)}</b></td>
+          <td class="mono">${esc(t.policyNo)}</td>
+          <td class="mono">${esc(t.appNo)}</td>
+          <td>${esc(t.product)}</td>
+          <td>${esc(t.company)}</td>
+          <td>${esc(t.partner)}</td>
+          <td>${esc(t.region)} · ${esc(branchOf(t))}</td>
+          <td>${pill(t.pivcStatus)}</td>
+          <td class="mono">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))}</td>
+          <td>${canDl ? `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>` : ''}</td>
+        </tr>`).join('') : `<tr><td colspan="12" class="noitems">No tickets match the filter.</td></tr>`}
+      </tbody>
+    </table>
   </div>`;
 }
 
@@ -543,13 +596,9 @@ function detailHTML(t) {
   const rights = r.rights;
   const x = extra(t);
   const canDl = !!rights.download;
-  const ro = !rights.remark;
+  const linkUrl = t.link || x.link;
   const resends = [...t.resends].sort((a, b) => (a.at < b.at ? 1 : -1));
-  const omeDigits = x.ome.replace('OME', '');
-  const dlOrLock = (what) =>
-    canDl
-      ? `<a class="dl linkish" href="#" data-inert="Download ${esc(what)}">${ICON.dl} Download</a>`
-      : `<span class="dl tiny muted">Download not allowed</span>`;
+  const canComment = (r.key === 'rm' || r.key === 'spok') && t.pivcStatus === 'Under Review';
 
   /* header */
   const header = `<div class="card dhead">
@@ -558,59 +607,59 @@ function detailHTML(t) {
         <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
         <div class="dhname">${esc(t.customer.toUpperCase())} ${pill(t.pivcStatus)}</div>
         <div class="dhmeta">
+          <span>Policy No. <b class="mono">${esc(t.policyNo)}</b></span><span class="sep">·</span>
+          <span>Application No. <b class="mono">${esc(t.appNo)}</b></span><span class="sep">·</span>
           <span class="mono">${esc(x.ome)}</span><span class="sep">·</span>
           <span>${esc(t.company.toUpperCase())}</span><span class="sep">·</span>
           <span>${esc(t.product.toUpperCase())}</span><span class="sep">·</span>
-          <span>MIS language: ${esc(x.misLanguage)}</span><span class="sep">·</span>
-          <span>Customer chose: ${esc(x.chose)}</span>
+          <span>MIS language: ${esc(x.misLanguage)}</span>
         </div>
-        <details class="tl">
-          <summary>${ICON.clock || '◷'} Timeline</summary>
-          <div class="tlbody">
-            ${auditRows(t, x)
+        <button class="tltoggle" id="btn-tl">${state.tl ? 'Hide timeline' : 'Show timeline'}</button>
+        ${state.tl
+          ? `<div class="tlbody">${auditRows(t, x)
               .map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`)
-              .join('')}
-          </div>
-        </details>
+              .join('')}</div>`
+          : ''}
       </div>
       <div class="dhact">
         <span class="cochip"><b>${esc(t.company.split(' ').map((w) => w[0]).join('').slice(0, 2))}</b>${esc(t.company)}</span>
-        ${
-          ro
-            ? `<button class="btn danger" disabled>Reset &amp; new link</button>`
-            : `<button class="btn danger" id="btn-resend-top">Reset &amp; new link</button>`
-        }
+        ${rights.resend ? `<button class="btn danger" id="btn-resend-top">Reset &amp; send link</button>` : ''}
         ${canDl ? `<button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
     </div>
   </div>`;
 
-  /* customer link */
-  const sends = [{ at: t.linkSentAt, e: 'Sent', w: 'Sent' }, ...resends.map((z) => ({ at: z.at, e: 'Sent', w: 'Sent' }))].sort((a, b) => (a.at < b.at ? 1 : -1));
+  /* customer link: no copy, no open, only the two sends */
+  const sends = [
+    { at: t.linkSentAt, e: 'Sent', w: 'Sent', reason: 'First send' },
+    ...resends.map((z) => ({ at: z.at, e: 'Sent', w: 'Sent', reason: z.reason || (z.kind === 'reset' ? 'Reset and sent a new link' : 'Resent') })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1));
+  const latestReason = sends[0] ? sends[0].reason : '';
   const link = `<div class="card">
     <div class="card-body">
       <div class="sect">Customer link</div>
-      <div class="linkrow">
-        <input class="linkinput mono" id="cust-link" value="${esc(x.link)}" readonly>
-        <button class="btn ghost" id="btn-copy">Copy</button>
-        <button class="btn dark" data-inert="Open customer link">Open</button>
-      </div>
+      <div class="linkline mono">${esc(linkUrl)}</div>
       <div class="tiny muted mt6">Status <b class="green">Active</b> · ${esc(x.expiry)} · opened ${esc(x.opened)} · failed logins ${esc(String(x.failedLogins))}</div>
-      <div class="flex mt8" style="gap:10px">
+      <div class="sendrow">
         ${
-          ro
-            ? `<button class="btn small ghost" disabled>Send mail</button><span class="tiny muted">Mail to ${esc(x.email)}</span>
-               <button class="btn small ghost" disabled>Send WhatsApp</button><span class="tiny muted">WhatsApp to the customer's mobile</span>`
-            : `<button class="btn small ghost" id="btn-sendmail">${ICON.send} Send mail</button><span class="tiny muted">Mail to ${esc(x.email)}</span>
-               <button class="btn small ghost" id="btn-sendwa">${ICON.send} Send WhatsApp</button><span class="tiny muted">WhatsApp to the customer's mobile</span>`
+          rights.resend
+            ? `<button class="btn small ghost" id="btn-sendmail">${ICON.send} Send email</button>`
+            : `<button class="btn small ghost" disabled>Send email</button>`
         }
+        <span class="to">To <b>${esc(x.email)}</b></span>
+        ${
+          rights.resend
+            ? `<button class="btn small ghost" id="btn-sendwa">${ICON.send} Send WhatsApp</button>`
+            : `<button class="btn small ghost" disabled>Send WhatsApp</button>`
+        }
+        <span class="to">To <b class="mono">${esc(x.mob)}</b></span>
       </div>
-      <div class="sect mt10">Link sent · newest first</div>
+      <div class="sect mt10">Link history · newest first</div>
       <table class="tbl sendtbl">
-        <thead><tr><th style="width:34%"></th><th>Email</th><th>WhatsApp</th></tr></thead>
-        <tbody>${sends.map((s) => `<tr><td class="mono">${esc(fmtDateTime(s.at))}</td><td>${s.e}</td><td>${s.w}</td></tr>`).join('')}</tbody>
+        <thead><tr><th style="width:26%">When</th><th style="width:12%">Email</th><th style="width:14%">WhatsApp</th><th>Reason</th></tr></thead>
+        <tbody>${sends.map((s) => `<tr><td class="mono">${esc(fmtDateTime(s.at))}</td><td>${s.e}</td><td>${s.w}</td><td>${esc(s.reason)}</td></tr>`).join('')}</tbody>
       </table>
-      <div class="tiny muted mt6">First sent ${esc(fmtDateTime(t.linkSentAt))} · sent ${1 + resends.length} time${resends.length ? 's' : ''} in total. Reasons are kept in the remark log.</div>
+      <div class="tiny muted mt6">First sent ${esc(fmtDateTime(t.linkSentAt))} · sent ${1 + resends.length} time${resends.length ? 's' : ''} in total${latestReason ? ` · last reason: ${esc(latestReason)}` : ''}.</div>
     </div>
   </div>`;
 
@@ -624,6 +673,7 @@ function detailHTML(t) {
           <div class="tileacts">
             <button class="linkish" data-zoom="${k}">Full screen</button>
             <button class="linkish" data-zoom="${k}" data-rot="1">Rotate</button>
+            ${k === 'video' ? (canDl ? `<a class="linkish" href="#" data-inert="Download recording">${ICON.dl} Download</a>` : `<span class="tiny muted">Watch only</span>`) : ''}
           </div>
           <div class="tilecap">${k === 'pan' ? 'PAN card (on record)' : k === 'photo' ? 'Photo (on record)' : 'Live check video'}</div>
         </div>`).join('')}
@@ -639,72 +689,76 @@ function detailHTML(t) {
     </div>
   </div>`;
 
-  /* portal data */
   const row = (k, v, mono) => `<div class="pr"><span class="pk">${esc(k)}</span><span class="pv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
-  const portal = `<div class="card">
+  const block = (title, grid) => `<div class="card">
     <div class="card-body">
-      <div class="sect">Policy data (from the portal)</div>
-      <div class="subsect">Proposer details</div>
-      <div class="pgrid">
-        ${row('Name', t.customer.toUpperCase())}
-        ${row('Date of Birth', x.dob)}
-        ${row('Mobile Number', x.mob, 1)}
-        ${row('Alternate Mobile Number', x.altMob, 1)}
-        ${row('Email', x.email)}
-        ${row('Address', x.address)}
-        ${row('PAN Number', x.pan, 1)}
-        ${row('Nationality', x.nationality)}
-        ${row('NRI Mobile Number', x.nri)}
-      </div>
-      <div class="subsect">Life assured details</div>
-      <div class="pgrid">
-        ${row('Life Assured Name', x.life.name.toUpperCase())}
-        ${row('Life Assured Date of Birth', x.life.dob)}
-        ${row('Life Assured Mobile Number', x.life.mob, 1)}
-        ${row('Life Assured PAN Number', x.life.pan, 1)}
-        ${row('Life Assured Email', x.life.email)}
-      </div>
-      <div class="subsect">Nominee</div>
-      <div class="pgrid">
-        ${row('Name', x.nominee.name.toUpperCase())}
-        ${row('Date of Birth', x.nominee.dob)}
-        ${row('Relation', x.nominee.relation)}
-      </div>
-      <div class="subsect">Policy details</div>
-      <div class="pgrid">
-        ${row('Application Number', t.appNo, 1)}
-        ${row('Policy Number', t.policyNo, 1)}
-        ${row('Product', t.product)}
-        ${row('Sub Product', t.subProduct)}
-        ${row('Company', t.company)}
-        ${row('Paying Mode', x.payMode)}
-        ${row('Plan', x.plan)}
-        ${row('Variant', x.variant)}
-        ${row('Policy Term', x.term)}
-        ${row('Premium Paying Term', x.ppt)}
-        ${row('PPT Mode', x.pptMode)}
-        ${row('Rider', x.rider)}
-        ${row('Log date', fmtDate(x.logDate))}
-        ${row('Start date', x.startDate === '—' ? '—' : fmtDate(x.startDate))}
-        ${row('Issue date', x.issueDate === '—' ? '—' : fmtDate(x.issueDate))}
-        ${row('Sum Assured', x.sumAssured)}
-        ${row('Net Premium', x.netPremium)}
-        ${row('Gross Premium', x.grossPremium)}
-        ${row('Existing customer', x.existingCustomer)}
-        ${row('Interstate', x.interstate)}
-      </div>
-      <div class="subsect">Other details</div>
-      <div class="pgrid">
-        ${row('Region', t.region)}
-        ${row('Division', t.division)}
-        ${row('Occupation', x.occupation)}
-        ${row('Qualification', x.education)}
-        ${row('Annual income', x.income)}
-        <div class="pr"><span class="pk">RM</span><span class="pv">${esc(t.rm.toUpperCase())}<div class="sub">${esc(x.rmPhone)} &nbsp; ${esc(x.rmMail)}</div></span></div>
-        <div class="pr"><span class="pk">POSP</span><span class="pv">${esc(t.partner.toUpperCase())}<div class="sub">${esc(x.pospPhone)} &nbsp; ${esc(x.pospMail)}</div></span></div>
-      </div>
+      <div class="sect blockhead">${esc(title)}</div>
+      <div class="pgrid">${grid}</div>
     </div>
   </div>`;
+
+  const proposal = block('Proposal', [
+    row('Name', t.customer.toUpperCase()),
+    row('Date of Birth', x.dob),
+    row('Mobile Number', x.mob, 1),
+    row('Alternate Mobile Number', x.altMob, 1),
+    row('Email', x.email),
+    row('Address', x.address),
+    row('PAN Number', x.pan, 1),
+    row('Nationality', x.nationality),
+    row('NRI Mobile Number', x.nri),
+  ].join(''));
+
+  const la = block('LA – life assured', [
+    row('Life Assured Name', x.life.name.toUpperCase()),
+    row('Date of Birth', x.life.dob),
+    row('Mobile Number', x.life.mob, 1),
+    row('PAN Number', x.life.pan, 1),
+    row('Email', x.life.email),
+  ].join(''));
+
+  const nominee = block('Nominee', [
+    row('Name', x.nominee.name.toUpperCase()),
+    row('Date of Birth', x.nominee.dob),
+    row('Relation', x.nominee.relation),
+  ].join(''));
+
+  const policy = block('Policy', [
+    row('Application Number', t.appNo, 1),
+    row('Policy Number', t.policyNo, 1),
+    row('Product', t.product),
+    row('Sub Product', t.subProduct),
+    row('Company', t.company),
+    row('Paying Mode', x.payMode),
+    row('Plan', x.plan),
+    row('Variant', x.variant),
+    row('Policy Term', x.term),
+    row('Premium Paying Term', x.ppt),
+    row('PPT Mode', x.pptMode),
+    row('Rider', x.rider),
+    row('Log date', fmtDate(x.logDate)),
+    row('Start date', x.startDate === '—' ? '—' : fmtDate(x.startDate)),
+    row('Issue date', x.issueDate === '—' ? '—' : fmtDate(x.issueDate)),
+    row('Sum Assured', x.sumAssured),
+    row('Net Premium', x.netPremium),
+    row('Gross Premium', x.grossPremium),
+    row('Existing customer', x.existingCustomer),
+    row('Interstate', x.interstate),
+  ].join(''));
+
+  const other = block('Partner and other details', [
+    row('Partner name', t.partner),
+    row('Partner code', t.partnerCode || '—', 1),
+    row('RM', t.rm.toUpperCase()),
+    row('Region', t.region),
+    row('Branch', branchOf(t)),
+    row('Division', t.division),
+    row('Occupation', x.occupation),
+    row('Qualification', x.education),
+    row('Annual income', x.income),
+    row('RM contact', x.rmPhone + '   ' + x.rmMail, 1),
+    row('POSP contact', x.pospPhone + '   ' + x.pospMail, 1),
+  ].join(''));
 
   /* mandatory questions */
   const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
@@ -732,20 +786,25 @@ function detailHTML(t) {
     </div>
   </div>`;
 
-  /* remarks */
-  const composer = rights.remark
+  /* remarks: the log, plus a comment box only where comments are allowed */
+  const composer = canComment
     ? `<div class="composer">
-        <textarea id="remark-text" placeholder="Add a remark for RM, VRM, SPOC and compliance to read. Example: correction received, re-call scheduled for 15 Dec 11:00."></textarea>
+        <textarea id="remark-text" placeholder="Comment for the record. Only RM and SPOK can comment, and only while a case is Under Review."></textarea>
         <div class="composer-row">
-          <button class="btn primary small" id="btn-remark">Add remark</button>
+          <button class="btn primary small" id="btn-remark">Add comment</button>
           <span class="hint">Saved against ${esc(r.person)} with the date and time.</span>
         </div>
       </div>`
-    : `<div class="composer"><div class="ro-lock">${ICON.lock} Read only. Compliance can read every remark and download the documents, but cannot add a remark.</div></div>`;
+    : `<div class="composer"><div class="ro-lock">${ICON.lock} ${
+        r.key === 'partner' ? 'Partner cannot comment on a case.'
+        : r.key === 'compliance' ? 'Compliance reads the log and downloads the case. No comment.'
+        : r.key === 'region' ? 'Region Admin cannot comment on a case.'
+        : 'Comments open only while a case is Under Review.'
+      }</div></div>`;
   const remarks = `<div class="card">
     <div class="card-head"><div class="card-title">Remarks</div>
       <span class="spacer"></span>
-      <span class="tiny muted">Why a case was marked not verified, what the partner corrected, why a link was resent</span></div>
+      <span class="tiny muted">Why a case was marked not verified, what the partner corrected, why a link was sent again</span></div>
     <div class="card-body" style="padding:2px 12px">${logHTML(t)}</div>
     ${composer}
   </div>`;
@@ -754,7 +813,11 @@ function detailHTML(t) {
     ${header}
     ${link}
     ${identity}
-    ${portal}
+    ${proposal}
+    ${la}
+    ${nominee}
+    ${policy}
+    ${other}
     ${qs}
     ${checks}
     ${remarks}
@@ -777,32 +840,36 @@ function auditRows(t, x) {
 function modalHTML() {
   if (!state.resendOpen) return '';
   const t = ticketById(state.id);
+  if (!t) return '';
+  const reset = state.modalMode === 'reset';
   return `
   <div class="overlay" id="overlay">
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-head">
         <div>
-          <div class="modal-title">Resend verification link</div>
-          <div class="modal-sub">${esc(t.customer)} · ${esc(t.policyNo)}. The link goes to the customer again on WhatsApp and email.
-          The reason you type here is saved in the remark log against this resend.</div>
+          <div class="modal-title">${reset ? 'Reset and send a new link' : 'Send the verification link again'}</div>
+          <div class="modal-sub">${esc(t.customer)} · ${esc(t.policyNo)}. ${
+            reset
+              ? 'The link that is out now stops working. A new link is created and sent to the customer on email and WhatsApp.'
+              : 'The same link goes to the customer again on email and WhatsApp.'
+          } The reason you type here is saved in the link history and the remark log.</div>
         </div>
         <span class="spacer"></span>
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
       </div>
       <div class="modal-body">
-        <label for="resend-reason">Reason for resend (required)</label>
-        <textarea id="resend-reason" placeholder="Example: original link never opened, customer confirmed the mobile number on call."></textarea>
+        <label for="resend-reason">Reason (required)</label>
+        <textarea id="resend-reason" placeholder="Example: the original link was never opened and the customer confirmed the mobile number on call."></textarea>
       </div>
       <div class="modal-foot">
         <span class="err" id="resend-err"></span>
         <span class="spacer"></span>
         <button class="btn ghost" id="modal-cancel">Cancel</button>
-        <button class="btn primary" id="modal-send">${ICON.send} Send link</button>
+        <button class="btn primary" id="modal-send">${ICON.send} ${reset ? 'Reset &amp; send link' : 'Send link'}</button>
       </div>
     </div>
   </div>`;
 }
-
 
 /* ---------- render ---------- */
 function render() {
@@ -819,7 +886,7 @@ function render() {
             : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b></div>
                ${rolebarHTML()}
                ${filtersHTML()}
-               ${boardHTML()}`
+               ${state.layout === 'list' ? listHTML() : boardHTML()}`
         }
       </main>
     </div>
@@ -830,7 +897,7 @@ function render() {
   if (sw) sw.onchange = (e) => {
     state.role = e.target.value;
     const r = ROLES[state.role];
-    if (r.region) state.f.region = 'all';
+    state.f = Object.assign({}, BLANK_FILTERS);
     if (state.view === 'detail') {
       const t = ticketById(state.id);
       if (!t || (r.region && t.region !== r.region)) { state.view = 'board'; state.id = null; }
@@ -855,26 +922,30 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-kpi],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-copy,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
   if (!el) return;
 
-  if (el.dataset.kpi) { state.kpi = el.dataset.kpi; render(); return; }
+  if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
-  if (el.dataset.resend) { state.id = el.dataset.resend; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
+  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
   if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
   if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
   if (el.id === 'btn-search') { render(); toast('Filters applied.'); return; }
   if (el.id === 'btn-reset') {
-    state.q = ''; state.kpi = 'all';
     state.f = Object.assign({}, BLANK_FILTERS);
     render(); return;
   }
-  if (el.id === 'btn-back') { state.view = 'board'; state.id = null; render(); window.scrollTo(0, 0); return; }
+  if (el.id === 'btn-back') { state.view = 'board'; state.id = null; state.tl = false; render(); window.scrollTo(0, 0); return; }
+  if (el.id === 'btn-tl') { state.tl = !state.tl; render(); return; }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
+    state.modalMode = el.id === 'btn-resend-top' ? 'reset' : 'resend';
     state.resendOpen = true; render();
     const b = document.getElementById('resend-reason'); if (b) b.focus();
     return;
+  }
+  if (el.id === 'modal-cancel' || el.id === 'modal-x' || (el.id === 'overlay' && e.target === el)) {
+    state.resendOpen = false; render(); return;
   }
   if (el.dataset.zoom) { state.zoom = { kind: el.dataset.zoom, rot: el.dataset.rot ? 90 : 0 }; render(); return; }
   if (el.dataset.rot && state.zoom) { state.zoom.rot = (state.zoom.rot + 90) % 360; render(); return; }
@@ -886,6 +957,17 @@ document.addEventListener('click', (e) => {
     else { inp.select(); document.execCommand('copy'); done(); }
     return;
   }
+  if (el.id === 'btn-remark') {
+    const box = document.getElementById('remark-text');
+    const text = box ? box.value.trim() : '';
+    if (text.length < 3) { toast('Write the comment first.'); if (box) box.focus(); return; }
+    const t = ticketById(state.id);
+    const at = nowIso();
+    t.remarks.push({ at, by: role().person, role: role().label, kind: 'remark', tag: 'Comment', text });
+    save(); render();
+    toast('Comment added to the remark log.');
+    return;
+  }
   if (el.id === 'modal-send') {
     const box = document.getElementById('resend-reason');
     const text = box.value.trim();
@@ -893,12 +975,21 @@ document.addEventListener('click', (e) => {
     if (text.length < 8) { err.textContent = 'Write the reason before sending (at least a few words).'; box.focus(); return; }
     const t = ticketById(state.id);
     const at = nowIso();
-    t.resends.push({ at, by: role().person, role: role().label, reason: text });
-    t.remarks.push({ at, by: role().person, role: role().label, kind: 'resend', tag: 'Link resent', text: `Link resent. Reason: ${text}` });
-    if (t.pivcStatus === 'Link Sent' || t.pivcStatus === 'Link Resent') t.pivcStatus = 'In Progress';
+    const reset = state.modalMode === 'reset';
+    if (reset) {
+      const base = extra(t).link;
+      t.link = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now().toString(36);
+      t.opened = '—';
+      t.failedLogins = 0;
+    }
+    t.resends.push({ at, by: role().person, role: role().label, reason: text, kind: reset ? 'reset' : 'resend' });
+    t.remarks.push({
+      at, by: role().person, role: role().label, kind: 'resend', tag: reset ? 'Link reset & sent' : 'Link sent',
+      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'}. Reason: ${text}`,
+    });
     state.resendOpen = false;
     save(); render();
-    toast('Link resent. The reason is saved in the remark log.');
+    toast(reset ? 'New link created and sent. The reason is saved in the link history.' : 'Link sent. The reason is saved in the link history.');
     return;
   }
 });
@@ -907,11 +998,14 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const id = e.target.id;
   if (!id || !id.startsWith('f-')) return;
-  else if (id in state.f) state.f[id.slice(2)] = e.target.value;
+  const key = id.slice(2);
+  if (!(key in state.f)) return;
+  state.f[key] = e.target.value;
   render();
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.resendOpen) { state.resendOpen = false; render(); }
+  if (e.key === 'Escape' && state.resendOpen) { state.resendOpen = false; render(); return; }
+  if (e.key === 'Enter' && e.target && e.target.id === 'f-q') { state.f.q = e.target.value; render(); }
 });
 
 render();
