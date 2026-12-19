@@ -575,3 +575,27 @@ details.sec .secbody { padding:0 2px 12px; }
 .pancard .panrow { margin-top:3px; line-height:1.2; }
 .pancard { display:block; }
 .pancard > * { flex:0 0 auto; }
+
+/* ---- Phase 2 revision: bolder block headers, prominent back, list view, sends ---- */
+.backbtn { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#fff;
+  background:var(--navy,#2b3d83); border:0; border-radius:7px; padding:7px 13px; cursor:pointer; margin-bottom:9px; }
+.backbtn:hover { background:#233270; }
+.sect.blockhead { font-size:12.5px; font-weight:800; letter-spacing:.07em; color:#1b2559;
+  padding-bottom:6px; border-bottom:1px solid var(--line,#e6e9f2); margin-bottom:9px; }
+.tltoggle { display:inline-flex; align-items:center; gap:6px; margin-top:7px; font-size:11.5px; font-weight:600;
+  color:var(--navy,#2b3d83); background:#eef1fa; border:1px solid #d6dcf0; border-radius:6px; padding:4px 10px; cursor:pointer; }
+.tlbody { margin-top:7px; }
+.linkline { font-size:12px; color:#2a3350; background:#f4f6fc; border:1px solid var(--line,#e6e9f2);
+  border-radius:7px; padding:7px 10px; word-break:break-all; }
+.sendrow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:9px; }
+.sendrow .to { font-size:11.5px; color:#5a6478; margin-right:12px; }
+.seg { display:inline-flex; border:1px solid #d6dcf0; border-radius:7px; overflow:hidden; margin-left:10px; }
+.segbtn { font-size:11.5px; font-weight:600; padding:5px 13px; background:#fff; color:#4a5570; border:0; cursor:pointer; }
+.segbtn.on { background:var(--navy,#2b3d83); color:#fff; }
+.listcard { padding:0; overflow:auto; }
+.listtbl { width:100%; border-collapse:collapse; font-size:11.5px; }
+.listtbl th { text-align:left; font-size:10px; letter-spacing:.05em; text-transform:uppercase; color:#6b7590;
+  background:#f5f7fc; padding:8px 9px; border-bottom:1px solid var(--line,#e6e9f2); white-space:nowrap; }
+.listtbl td { padding:8px 9px; border-bottom:1px solid #eef1f7; vertical-align:middle; }
+.listtbl tr.lrow { cursor:pointer; }
+.listtbl tr.lrow:hover { background:#f7f9ff; }
