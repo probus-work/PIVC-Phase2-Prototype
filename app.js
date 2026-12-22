@@ -22,8 +22,8 @@ const ROLES = {
   partner: {
     key: 'partner', label: 'Partner (POSP)', person: 'Sahayak Insurance Services', initials: 'SI',
     partner: 'Sahayak Insurance Services',
-    rights: { remark: false, resend: false, download: false, watch: true },
-    line: 'View only: their own cases, the customer link and the recording to watch. No comment, no resend, no download.',
+    rights: { remark: false, resend: true, download: false, watch: true },
+    line: 'The same case view as the RM for their own cases, without the download.',
   },
   compliance: {
     key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS',
@@ -50,16 +50,53 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 
 const BLANK_FILTERS = {
   product: 'all', company: 'all', region: 'all', branch: 'all',
-  statusType: 'all', dates: ['issue'], from: '', to: '', searchBy: 'all', q: '',
+  statusType: 'all', dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
   { key: 'issue', label: 'Issue date' },
   { key: 'lock', label: 'Lock date' },
   { key: 'login', label: 'Login date' },
+  { key: 'payout', label: 'Payout' },
 ];
+function addDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/* A case is payment eligible 40 days after the sale: 30 days FLC plus 10 days courier. */
+function payoutDate(t) {
+  const sale = String(t.entryDate || '').slice(0, 10);
+  return sale ? addDays(sale, 40) : '';
+}
+/* Payout cycles: 1st to 15th is paid on the 10th of the next month, 16th to month end on the 25th. */
+function cycleOf(iso) {
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const firstHalf = d <= 15;
+  const start = `${y}-${pad(m)}-${firstHalf ? '01' : '16'}`;
+  const end = firstHalf ? `${y}-${pad(m)}-15` : new Date(y, m, 0).toISOString().slice(0, 10);
+  const payM = m === 12 ? 1 : m + 1;
+  const payY = m === 12 ? y + 1 : y;
+  const payDay = firstHalf ? 10 : 25;
+  return {
+    key: start,
+    start,
+    end,
+    label: `${firstHalf ? '1-15' : '16-end'} ${MON[m - 1]} ${y} · paid ${payDay} ${MON[payM - 1]} ${payY}`,
+  };
+}
+function cyclesIn(rows) {
+  const seen = new Map();
+  rows.forEach((t) => {
+    const c = cycleOf(payoutDate(t));
+    if (c && !seen.has(c.key)) seen.set(c.key, c);
+  });
+  return [...seen.values()].sort((a, b) => (a.start < b.start ? 1 : -1));
+}
 function dateOf(t, key) {
   if (key === 'issue') return String(t.lockDate || '').slice(0, 10);
   if (key === 'lock') return String(t.entryDate || '').slice(0, 10);
+  if (key === 'payout') return payoutDate(t);
   return String(t.linkSentAt || '').slice(0, 10);
 }
 
@@ -160,6 +197,11 @@ function filterMatch(t) {
   if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
+  if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
+    const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
+    const d = payoutDate(t);
+    if (!c || !d || d < c.start || d > c.end) return false;
+  }
   if (f.from || f.to) {
     const keys = (f.dates && f.dates.length) ? f.dates : ['issue'];
     const hit = keys.some((k) => {
@@ -315,6 +357,12 @@ function dateBarHTML() {
           ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
         </div>
       </details>
+      ${(f.dates || []).includes('payout')
+        ? `<select class="dbdate" id="f-cycle" title="Payout cycle">
+            <option value="all" ${f.cycle === 'all' ? 'selected' : ''}>All cycles</option>
+            ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+          </select>`
+        : ''}
       <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
       <span class="dbto">to</span>
       <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
@@ -388,10 +436,8 @@ function cardHTML(t) {
       <span class="crm">${esc(t.crmId || '—')}</span>
     </div>
     <div class="tcf">
-      <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
-      <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
+      <div class="k">Policy</div><div class="v mono">${esc(t.policyNo)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
-      <div class="k">Partner</div><div class="v">${esc(t.partner)}</div>
     </div>
     <div class="tc-actions">${cardActions(t)}</div>
   </article>`;
@@ -636,10 +682,10 @@ function detailHTML(t) {
   </div>`;
 
   const row = (k, v, mono, wide) => `<div class="vr${wide ? ' wide' : ''}"><span class="vk">${esc(k)}</span><span class="vv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
-  const vcard = (title, rows) => `<div class="card vcard">
+  const vcard = (title, rows, cols) => `<div class="card vcard">
     <div class="card-body">
       <div class="sect blockhead">${esc(title)}</div>
-      <div class="vgrid">${rows}</div>
+      <div class="vgrid${cols === 2 ? ' cols2' : ''}">${rows}</div>
     </div>
   </div>`;
 
@@ -686,27 +732,57 @@ function detailHTML(t) {
     row('Lock date', fmtDate(x.logDate)),
     row('Partner', t.partner),
     row('RM', t.rm),
-  ].join(''));
+  ].join(''), 2);
 
   const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
-  const qs = `<div class="card">
+  const against = x.notVerified ? 'Question 4, expected yes, customer said no.' : '';
+  const qs = r.key === 'partner'
+    ? (against
+        ? `<div class="card"><div class="card-body"><div class="sect blockhead">Answer against expectation</div>
+             <div class="oneline">${esc(against)}</div></div></div>`
+        : '')
+    : `<div class="card">
+        <div class="card-body">
+          <details class="qdet">
+            <summary><span class="sect blockhead inline">Mandatory questions</span>
+              <span class="tiny muted">6 questions${against ? ' · ' + esc(against) : ' · all as expected'}</span>
+              <span class="spacer"></span><span class="linkish">Show</span></summary>
+            <table class="tbl mt8">
+              <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
+              <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
+            </table>
+          </details>
+        </div>
+      </div>`;
+
+  /* checks: RM and SPOK only, three compact lines */
+  const checks = r.key === 'partner' ? '' : `<div class="card">
     <div class="card-body">
-      <div class="sect blockhead">Mandatory questions</div>
-      <table class="tbl">
-        <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
-        <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
-      </table>
+      <div class="sect blockhead">Checks</div>
+      <div class="chkline"><span class="ck">IP check</span><span class="cv">${x.verified ? 'Matched' : 'Not matched yet'}</span></div>
+      <div class="chkline"><span class="ck">VY check</span><span class="cv">${x.verified ? 'Video recorded · 0:12' : 'Not recorded yet'}</span></div>
+      <div class="chkline"><span class="ck">System locks</span><span class="cv">${x.verified ? 'No lock open' : x.notVerified ? '1 lock open' : '2 locks open'}</span></div>
     </div>
   </div>`;
 
+  /* partner: no media at all, one spoken line instead */
+  const said = r.key === 'partner' && x.notVerified
+    ? `<div class="card"><div class="card-body">
+        <div class="sect blockhead">What the customer said</div>
+        <div class="oneline">"The nominee name is spelled wrong in the policy."</div>
+      </div></div>`
+    : '';
+
   return `<div class="dwrap">
     ${header}
+    ${said}
     <div class="vcards">
       ${proposal}
       ${la}
       ${nominee}
       ${policy}
     </div>
+    ${checks}
     ${qs}
   </div>`;
 }
