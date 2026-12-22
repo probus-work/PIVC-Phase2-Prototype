@@ -50,7 +50,8 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 
 const BLANK_FILTERS = {
   product: 'all', company: 'all', region: 'all', branch: 'all',
-  statusType: 'all', dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
+  statusType: 'all', assignUser: 'all', outcome: 'all',
+  dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
   { key: 'issue', label: 'Issue date' },
@@ -197,6 +198,8 @@ function filterMatch(t) {
   if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
+  if (f.assignUser !== 'all' && t.rm !== f.assignUser) return false;
+  if (f.outcome !== 'all' && outcomeOf(t) !== f.outcome) return false;
   if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
     const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
     const d = payoutDate(t);
@@ -227,6 +230,13 @@ function filterMatch(t) {
     if (!pool.some((v) => String(v || '').toLowerCase().includes(q))) return false;
   }
   return true;
+}
+
+function outcomeOf(t) {
+  if (t.pivcStatus === 'System Verified' || t.pivcStatus === 'Auditor Verified') return 'Verified';
+  if (t.pivcStatus === 'Auditor Not Verified') return 'Not Verified';
+  if (t.pivcStatus === 'Non Contactable') return 'Non Contactable';
+  return 'Pending';
 }
 
 function baseRows() {
@@ -400,21 +410,25 @@ function filtersHTML() {
   return `
   <div class="card fcard">
     <div class="fgrid">
-      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
-      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
-      ${regionField}
-      ${branchField}
-      <div class="field"><label>Status type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
-      <div class="field"><label>Search by</label>
+      <div class="field"><label>Assign User</label><select id="f-assignUser">${opts(uniq('rm'), f.assignUser, 'All')}</select></div>
+      <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
+      <div class="field"><label>Outcome</label><select id="f-outcome">${opts(['Verified', 'Not Verified', 'Non Contactable', 'Pending'], f.outcome, 'Select Outcome')}</select></div>
+      <div class="field"><label>Filter by</label>
         <select id="f-searchBy">
           ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
-      <div class="field"><label>Search value</label><input id="f-q" placeholder="Type and press Enter" value="${esc(f.q)}"></div>
+      <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(f.q)}"></div>
     </div>
-    <div class="frow">
-      <button class="btn primary" id="btn-search">Search</button>
-      <button class="btn ghost" id="btn-reset">Reset</button>
+    <div class="fgrid fgrid2">
+      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
+      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
+      ${regionField}
+      ${branchField}
+      <div class="fbtns">
+        <button class="btn primary" id="btn-search">Search</button>
+        <button class="btn ghost" id="btn-reset">Reset</button>
+      </div>
     </div>
   </div>`;
 }
@@ -422,24 +436,34 @@ function filtersHTML() {
 function cardActions(t) {
   const r = role();
   if (r.key === 'compliance') {
-    return `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>`;
+    return `<button class="tcbtn ghost" data-dl="${esc(t.id)}">Download</button>`;
   }
-  return `<button class="btn small primary" data-open="${esc(t.id)}">Open</button>`;
+  return '';
 }
 
 function cardHTML(t) {
   const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[0];
+  const x = extra(t);
   return `
   <article class="tcard tone-${stage.tone}" ${role().key === 'compliance' ? '' : `data-open="${esc(t.id)}"`}>
-    <div class="tc-top">
+    <div class="tc-num">
       <span class="tno">${esc(tno(t))}</span>
-      <span class="crm">${esc(t.crmId || '—')}</span>
+      <button class="copybtn" data-inert="Copy ticket number" title="Copy">${ICON.copy}</button>
+      <span class="spacer"></span>
+      ${cardActions(t)}
+    </div>
+    <div class="tc-ome">
+      <span class="omeno">${esc(x.ome)}</span>
+      <button class="copybtn" data-inert="Copy OME number" title="Copy">${ICON.copy}</button>
     </div>
     <div class="tcf">
-      <div class="k">Policy</div><div class="v mono">${esc(t.policyNo)}</div>
+      <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
+      <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
+      <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
+      <div class="k">Caller Name</div><div class="v">Verifier</div>
+      <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
-    <div class="tc-actions">${cardActions(t)}</div>
   </article>`;
 }
 
