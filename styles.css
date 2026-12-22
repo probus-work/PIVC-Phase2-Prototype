@@ -802,3 +802,14 @@ details.sec .secbody { padding:0 2px 12px; }
 .lsrow:last-child { border-bottom: 0; }
 .lspill { margin-left: auto; font-size: 9.5px; font-weight: 800; color: #0f7a45; background: #e8f7ef; border: 1px solid #cfe9da; border-radius: 20px; padding: 1px 8px; }
 .lsempty { padding: 7px 10px; font-size: 10.5px; color: #9aa3b5; }
+
+/* resend / new link dialog: channels with the destination, then the reason */
+.modal { width: 430px; }
+.chanlab { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6b7590; margin-bottom: 5px; }
+.chans { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
+.chan { display: flex; align-items: center; gap: 8px; border: 1px solid #e2e7f3; border-radius: 7px; padding: 7px 9px; cursor: pointer; }
+.chan:hover { border-color: #c3cde8; }
+.chan input { width: 14px; height: 14px; accent-color: #2b3d83; margin: 0; }
+.chan .cn { font-size: 11.5px; font-weight: 700; color: #1b2559; min-width: 66px; }
+.chan .cv { font-size: 11px; color: #4a5470; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chan .cv { text-transform: none; letter-spacing: 0; }

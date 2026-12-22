@@ -108,6 +108,8 @@ const state = {
   tl: false,
   msOpen: false,
   modalMode: 'resend',
+  ch: { email: true, wa: true },
+  reasonDraft: '',
   id: null,
   kpi: 'all',
   q: '',
@@ -694,7 +696,7 @@ function whyBanner(t) {
 
 function linkSentBlock(t) {
   const rows = [{ at: t.linkSentAt, email: true, wa: true }];
-  t.resends.forEach((z) => rows.push({ at: z.at, email: true, wa: z.channel === 'Email + WhatsApp' }));
+  t.resends.forEach((z) => rows.push({ at: z.at, email: /Email/.test(z.channel || 'Email'), wa: /WhatsApp/.test(z.channel || '') }));
   rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const col = (title, cls, key) => {
     const list = rows.filter((r) => r[key]);
@@ -754,10 +756,9 @@ function detailHTML(t) {
     ${
       rights.resend
         ? `<div class="sendbar">
-            <input class="reasonin" id="send-reason" placeholder="Reason for sending again (saved with the send)">
-            <button class="btn small primary" data-send="email">${ICON.send} Reset &amp; send email</button>
-            <button class="btn small dark" data-send="both">${ICON.send} Reset &amp; send email + WhatsApp</button>
-            <span class="tiny muted">Email goes on its own; WhatsApp only from the second button.</span>
+            <button class="btn small primary" id="btn-resend">${ICON.send} Resend link</button>
+            <button class="btn small dark" id="btn-resend-top">${ICON.send} Reset &amp; send new link</button>
+            <span class="tiny muted">Pick the channel and write the reason in the dialog.</span>
           </div>`
         : `<div class="sendbar"><span class="tiny muted">${r.key === 'partner' ? 'Partner cannot send the link.' : 'Your role cannot send the link.'}</span></div>`
     }
@@ -896,7 +897,7 @@ function timelineEntries(t, x) {
   out.push({ at: t.linkSentAt, tone: 'auto', title: 'Assigned to ' + t.verifier, tag: 'Auto (round-robin)', lines: [] });
   t.resends.forEach((z) => out.push({
     at: z.at,
-    title: 'Link resent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : 'mail'),
+    title: 'Link resent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : z.channel === 'WhatsApp' ? 'WhatsApp' : 'mail'),
     tag: 'Manual', tone: 'manual',
     lines: [{ v: 'By ' + z.by + ' (' + z.role + ')' }, { v: 'Reason: ' + (z.reason || 'not recorded') }],
   }));
@@ -951,11 +952,20 @@ function sheetHTML() {
     </aside>`;
 }
 
+function lastChannels(t) {
+  const rows = [{ at: t.linkSentAt, ch: 'Email + WhatsApp' }]
+    .concat((t.resends || []).map((z) => ({ at: z.at, ch: z.channel || 'Email' })))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const ch = rows.length ? rows[0].ch : 'Email + WhatsApp';
+  return { email: /Email/.test(ch), wa: /WhatsApp/.test(ch) };
+}
+
 function modalHTML() {
   if (!state.resendOpen) return '';
   const t = ticketById(state.id);
   if (!t) return '';
   const reset = state.modalMode === 'reset';
+  const x = extra(t);
   return `
   <div class="overlay" id="overlay">
     <div class="modal" role="dialog" aria-modal="true">
@@ -964,16 +974,21 @@ function modalHTML() {
           <div class="modal-title">${reset ? 'Reset and send a new link' : 'Send the verification link again'}</div>
           <div class="modal-sub">${esc(t.customer)} · ${esc(t.policyNo)}. ${
             reset
-              ? 'The link that is out now stops working. A new link is created and sent to the customer on email and WhatsApp.'
-              : 'The same link goes to the customer again on email and WhatsApp.'
+              ? 'The link that is out now stops working. A new link is created and sent on the channels you tick.'
+              : 'The same link goes to the customer again on the channels you tick.'
           } The reason you type here is saved in the link history and the remark log.</div>
         </div>
         <span class="spacer"></span>
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
       </div>
       <div class="modal-body">
+        <div class="chanlab">Send on</div>
+        <div class="chans">
+          <label class="chan"><input type="checkbox" data-ch="email" ${state.ch.email ? 'checked' : ''}><span class="cn">Email</span><span class="cv mono">${esc(x.email)}</span></label>
+          <label class="chan"><input type="checkbox" data-ch="wa" ${state.ch.wa ? 'checked' : ''}><span class="cn">WhatsApp</span><span class="cv mono">${esc(x.mob)}</span></label>
+        </div>
         <label for="resend-reason">Reason (required)</label>
-        <textarea id="resend-reason" placeholder="Example: the original link was never opened and the customer confirmed the mobile number on call."></textarea>
+        <textarea id="resend-reason" placeholder="Example: the original link was never opened and the customer confirmed the mobile number on call.">${esc(state.reasonDraft || '')}</textarea>
       </div>
       <div class="modal-foot">
         <span class="err" id="resend-err"></span>
@@ -1043,12 +1058,12 @@ document.addEventListener('click', (e) => {
     const d = document.getElementById('ms-dates');
     if (d) d.open = false;
   }
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,[data-ch],#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
-  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
+  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.ch = lastChannels(ticketById(el.dataset.resend)); state.reasonDraft = ''; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
   if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
   if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
@@ -1091,11 +1106,22 @@ document.addEventListener('click', (e) => {
   }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
     state.modalMode = el.id === 'btn-resend-top' ? 'reset' : 'resend';
+    state.ch = lastChannels(ticketById(state.id));
+    state.reasonDraft = '';
     state.resendOpen = true; render();
     const b = document.getElementById('resend-reason'); if (b) b.focus();
     return;
   }
-  if (el.id === 'modal-cancel' || el.id === 'modal-x' || (el.id === 'overlay' && e.target === el)) {
+  if (el.dataset.ch) {
+    const k = el.dataset.ch;
+    const box = document.getElementById('resend-reason');
+    state.reasonDraft = box ? box.value : state.reasonDraft;
+    state.ch = Object.assign({ email: false, wa: false }, state.ch, { [k]: !state.ch[k] });
+    render();
+    const b2 = document.getElementById('resend-reason'); if (b2) b2.focus();
+    return;
+  }
+  if (el.id === 'modal-cancel' || el.id === 'modal-x' || (e.target === el && el.id === 'overlay')) {
     state.resendOpen = false; render(); return;
   }
   if (el.dataset.zoom) { state.zoom = { kind: el.dataset.zoom, rot: el.dataset.rot ? 90 : 0 }; render(); return; }
@@ -1123,7 +1149,10 @@ document.addEventListener('click', (e) => {
     const box = document.getElementById('resend-reason');
     const text = box.value.trim();
     const err = document.getElementById('resend-err');
+    const on = state.ch || { email: true, wa: true };
+    if (!on.email && !on.wa) { err.textContent = 'Tick Email or WhatsApp before sending.'; return; }
     if (text.length < 8) { err.textContent = 'Write the reason before sending (at least a few words).'; box.focus(); return; }
+    const channel = on.email && on.wa ? 'Email + WhatsApp' : on.wa ? 'WhatsApp' : 'Email';
     const t = ticketById(state.id);
     const at = nowIso();
     const reset = state.modalMode === 'reset';
@@ -1133,14 +1162,15 @@ document.addEventListener('click', (e) => {
       t.opened = '—';
       t.failedLogins = 0;
     }
-    t.resends.push({ at, by: role().person, role: role().label, reason: text, kind: reset ? 'reset' : 'resend' });
+    t.resends.push({ at, by: role().person, role: role().label, reason: text, channel, kind: reset ? 'reset' : 'resend' });
     t.remarks.push({
       at, by: role().person, role: role().label, kind: 'resend', tag: reset ? 'Link reset & sent' : 'Link sent',
-      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'}. Reason: ${text}`,
+      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'} on ${channel}. Reason: ${text}`,
     });
     state.resendOpen = false;
+    state.reasonDraft = '';
     save(); render();
-    toast(reset ? 'New link created and sent. The reason is saved in the link history.' : 'Link sent. The reason is saved in the link history.');
+    toast(`${reset ? 'New link created and sent' : 'Link sent'} on ${channel}. The reason is saved in the link history.`);
     return;
   }
 });
