@@ -441,6 +441,11 @@ function cardActions(t) {
   return '';
 }
 
+function cardFooter(t) {
+  if (role().key !== 'rm') return '';
+  return `<div class="tc-foot"><button class="tlink" data-resend="${esc(t.id)}" title="Send the link again (reason required)">Resend link</button></div>`;
+}
+
 function cardHTML(t) {
   const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[0];
   const x = extra(t);
@@ -464,6 +469,7 @@ function cardHTML(t) {
       <div class="k">Caller Name</div><div class="v">Verifier</div>
       <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
+    ${cardFooter(t)}
   </article>`;
 }
 
@@ -941,7 +947,7 @@ document.addEventListener('click', (e) => {
     const d = document.getElementById('ms-dates');
     if (d) d.open = false;
   }
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#overlay,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
