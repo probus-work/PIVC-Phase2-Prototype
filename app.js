@@ -22,8 +22,8 @@ const ROLES = {
   partner: {
     key: 'partner', label: 'Partner (POSP)', person: 'Sahayak Insurance Services', initials: 'SI',
     partner: 'Sahayak Insurance Services',
-    rights: { remark: false, resend: false, download: false, watch: true },
-    line: 'View only: their own cases, the customer link and the recording to watch. No comment, no resend, no download.',
+    rights: { remark: false, resend: true, download: false, watch: true },
+    line: 'The same case view as the RM for their own cases, without the download.',
   },
   compliance: {
     key: 'compliance', label: 'Compliance', person: 'Meera Shah', initials: 'MS',
@@ -50,16 +50,54 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 
 const BLANK_FILTERS = {
   product: 'all', company: 'all', region: 'all', branch: 'all',
-  statusType: 'all', dates: ['issue'], from: '', to: '', searchBy: 'all', q: '',
+  statusType: 'all', assignUser: 'all', outcome: 'all',
+  dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
   { key: 'issue', label: 'Issue date' },
   { key: 'lock', label: 'Lock date' },
   { key: 'login', label: 'Login date' },
+  { key: 'payout', label: 'Payout' },
 ];
+function addDays(iso, n) {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+/* A case is payment eligible 40 days after the sale: 30 days FLC plus 10 days courier. */
+function payoutDate(t) {
+  const sale = String(t.entryDate || '').slice(0, 10);
+  return sale ? addDays(sale, 40) : '';
+}
+/* Payout cycles: 1st to 15th is paid on the 10th of the next month, 16th to month end on the 25th. */
+function cycleOf(iso) {
+  if (!iso) return null;
+  const [y, m, d] = iso.split('-').map(Number);
+  const firstHalf = d <= 15;
+  const start = `${y}-${pad(m)}-${firstHalf ? '01' : '16'}`;
+  const end = firstHalf ? `${y}-${pad(m)}-15` : new Date(y, m, 0).toISOString().slice(0, 10);
+  const payM = m === 12 ? 1 : m + 1;
+  const payY = m === 12 ? y + 1 : y;
+  const payDay = firstHalf ? 10 : 25;
+  return {
+    key: start,
+    start,
+    end,
+    label: `${firstHalf ? '1-15' : '16-end'} ${MON[m - 1]} ${y} · paid ${payDay} ${MON[payM - 1]} ${payY}`,
+  };
+}
+function cyclesIn(rows) {
+  const seen = new Map();
+  rows.forEach((t) => {
+    const c = cycleOf(payoutDate(t));
+    if (c && !seen.has(c.key)) seen.set(c.key, c);
+  });
+  return [...seen.values()].sort((a, b) => (a.start < b.start ? 1 : -1));
+}
 function dateOf(t, key) {
   if (key === 'issue') return String(t.lockDate || '').slice(0, 10);
   if (key === 'lock') return String(t.entryDate || '').slice(0, 10);
+  if (key === 'payout') return payoutDate(t);
   return String(t.linkSentAt || '').slice(0, 10);
 }
 
@@ -70,6 +108,8 @@ const state = {
   tl: false,
   msOpen: false,
   modalMode: 'resend',
+  ch: { email: true, wa: true },
+  reasonDraft: '',
   id: null,
   kpi: 'all',
   q: '',
@@ -118,6 +158,16 @@ function fmtDateTime(iso) {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${fmtDate(date)} ${pad(h12)}:${mm} ${ap}`;
 }
+function fmtWhen(iso) {
+  if (!iso) return '—';
+  const [date, time = '00:00'] = String(iso).split('T');
+  const [y, m, d] = date.split('-');
+  const [hh, mm] = time.split(':');
+  const h = Number(hh);
+  const ap = h >= 12 ? 'pm' : 'am';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${Number(d)} ${MON[Number(m) - 1]} ${y}, ${h12}:${mm} ${ap}`;
+}
 function nowIso() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -160,6 +210,13 @@ function filterMatch(t) {
   if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
+  if (f.assignUser !== 'all' && t.rm !== f.assignUser) return false;
+  if (f.outcome !== 'all' && outcomeOf(t) !== f.outcome) return false;
+  if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
+    const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
+    const d = payoutDate(t);
+    if (!c || !d || d < c.start || d > c.end) return false;
+  }
   if (f.from || f.to) {
     const keys = (f.dates && f.dates.length) ? f.dates : ['issue'];
     const hit = keys.some((k) => {
@@ -185,6 +242,13 @@ function filterMatch(t) {
     if (!pool.some((v) => String(v || '').toLowerCase().includes(q))) return false;
   }
   return true;
+}
+
+function outcomeOf(t) {
+  if (t.pivcStatus === 'System Verified' || t.pivcStatus === 'Auditor Verified') return 'Verified';
+  if (t.pivcStatus === 'Auditor Not Verified') return 'Not Verified';
+  if (t.pivcStatus === 'Non Contactable') return 'Non Contactable';
+  return 'Pending';
 }
 
 function baseRows() {
@@ -315,6 +379,12 @@ function dateBarHTML() {
           ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
         </div>
       </details>
+      ${(f.dates || []).includes('payout')
+        ? `<select class="dbdate" id="f-cycle" title="Payout cycle">
+            <option value="all" ${f.cycle === 'all' ? 'selected' : ''}>All cycles</option>
+            ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+          </select>`
+        : ''}
       <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
       <span class="dbto">to</span>
       <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
@@ -352,21 +422,25 @@ function filtersHTML() {
   return `
   <div class="card fcard">
     <div class="fgrid">
-      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
-      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
-      ${regionField}
-      ${branchField}
-      <div class="field"><label>Status type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
-      <div class="field"><label>Search by</label>
+      <div class="field"><label>Assign User</label><select id="f-assignUser">${opts(uniq('rm'), f.assignUser, 'All')}</select></div>
+      <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
+      <div class="field"><label>Outcome</label><select id="f-outcome">${opts(['Verified', 'Not Verified', 'Non Contactable', 'Pending'], f.outcome, 'Select Outcome')}</select></div>
+      <div class="field"><label>Filter by</label>
         <select id="f-searchBy">
           ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
-      <div class="field"><label>Search value</label><input id="f-q" placeholder="Type and press Enter" value="${esc(f.q)}"></div>
+      <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(f.q)}"></div>
     </div>
-    <div class="frow">
-      <button class="btn primary" id="btn-search">Search</button>
-      <button class="btn ghost" id="btn-reset">Reset</button>
+    <div class="fgrid fgrid2">
+      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
+      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
+      ${regionField}
+      ${branchField}
+      <div class="fbtns">
+        <button class="btn primary" id="btn-search">Search</button>
+        <button class="btn ghost" id="btn-reset">Reset</button>
+      </div>
     </div>
   </div>`;
 }
@@ -374,26 +448,40 @@ function filtersHTML() {
 function cardActions(t) {
   const r = role();
   if (r.key === 'compliance') {
-    return `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>`;
+    return `<button class="tcbtn ghost" data-dl="${esc(t.id)}">Download</button>`;
   }
-  return `<button class="btn small primary" data-open="${esc(t.id)}">Open</button>`;
+  return '';
+}
+
+function cardFooter(t) {
+  if (role().key !== 'rm') return '';
+  return `<div class="tc-foot"><button class="tlink" data-resend="${esc(t.id)}" title="Send the link again (reason required)">Resend link</button></div>`;
 }
 
 function cardHTML(t) {
   const stage = STAGES.find((s) => s.key === t.pivcStatus) || STAGES[0];
+  const x = extra(t);
   return `
   <article class="tcard tone-${stage.tone}" ${role().key === 'compliance' ? '' : `data-open="${esc(t.id)}"`}>
-    <div class="tc-top">
+    <div class="tc-num">
       <span class="tno">${esc(tno(t))}</span>
-      <span class="crm">${esc(t.crmId || '—')}</span>
+      <button class="copybtn" data-inert="Copy ticket number" title="Copy">${ICON.copy}</button>
+      <span class="spacer"></span>
+      ${cardActions(t)}
+    </div>
+    <div class="tc-ome">
+      <span class="omeno">${esc(x.ome)}</span>
+      <button class="copybtn" data-inert="Copy OME number" title="Copy">${ICON.copy}</button>
     </div>
     <div class="tcf">
       <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
       <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
+      <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
-      <div class="k">Partner</div><div class="v">${esc(t.partner)}</div>
+      <div class="k">Caller Name</div><div class="v">Verifier</div>
+      <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
-    <div class="tc-actions">${cardActions(t)}</div>
+    ${cardFooter(t)}
   </article>`;
 }
 
@@ -592,6 +680,48 @@ function zoomHTML() {
 }
 
 /* ---------- ticket detail, in the order of the product case page ---------- */
+const CALLER_SCRIPT = 'Confirm that I have read and understood all the terms and condition of this policy. I agree to them. I acknowledge that my eligibility for benefits is limited to those specified in the policy document.';
+
+function whyBanner(t) {
+  const x = extra(t);
+  if (!x.notVerified) return '';
+  const why = [...t.remarks].reverse().find((m) => /Not Verified|Rejected/i.test(m.tag || '') || /Not Verified|Rejected/i.test(m.text || ''));
+  const text = why ? String(why.text).replace(/^Marked [^.]*\.\s*Reason:\s*/i, '') : 'No reason recorded on the case.';
+  return `<div class="whybanner">
+    <div class="whyhead"><span class="whyflag">Not verified</span> Why this case was marked ${esc(t.pivcStatus)}</div>
+    <div class="whytext">${esc(text)}</div>
+    <div class="whymeta">${esc(why ? why.by : '—')}${why ? ' · ' + esc(fmtWhen(why.at)) : ''}${why ? ' · ' + esc(why.tag || '') : ''}</div>
+  </div>`;
+}
+
+function linkSentBlock(t) {
+  const rows = [{ at: t.linkSentAt, email: true, wa: true }];
+  t.resends.forEach((z) => rows.push({ at: z.at, email: /Email/.test(z.channel || 'Email'), wa: /WhatsApp/.test(z.channel || '') }));
+  rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const col = (title, cls, key) => {
+    const list = rows.filter((r) => r[key]);
+    return `<div class="lscol">
+      <div class="lshead ${cls}">${title}</div>
+      ${list.length
+        ? list.map((r) => `<div class="lsrow"><span>${esc(fmtWhen(r.at))}</span><span class="lspill">Sent</span></div>`).join('')
+        : '<div class="lsempty">Nothing sent yet</div>'}
+    </div>`;
+  };
+  return `<div class="card lscard"><div class="card-body">
+    <div class="sect blockhead">Link sent <span class="muted">· newest first</span></div>
+    <div class="lsgrid">${col('Email', 'email', 'email')}${col('WhatsApp', 'wa', 'wa')}</div>
+  </div></div>`;
+}
+
+function scriptCard() {
+  return `<div class="card scriptcard"><div class="card-body">
+    <div class="sect blockhead">What the caller reads to the customer <span class="tiny muted">sample wording, replaced later</span></div>
+    <div class="scriptline"><span class="scnum">1</span><p>${esc(CALLER_SCRIPT)}</p></div>
+    <div class="scriptcue">Pharithi bolo <span class="muted">(say it again)</span></div>
+    <div class="scriptline"><span class="scnum">2</span><p>${esc(CALLER_SCRIPT)}</p></div>
+  </div></div>`;
+}
+
 function detailHTML(t) {
   const r = role();
   const rights = r.rights;
@@ -626,20 +756,19 @@ function detailHTML(t) {
     ${
       rights.resend
         ? `<div class="sendbar">
-            <input class="reasonin" id="send-reason" placeholder="Reason for sending again (saved with the send)">
-            <button class="btn small primary" data-send="email">${ICON.send} Reset &amp; send email</button>
-            <button class="btn small dark" data-send="both">${ICON.send} Reset &amp; send email + WhatsApp</button>
-            <span class="tiny muted">Email goes on its own; WhatsApp only from the second button.</span>
+            <button class="btn small primary" id="btn-resend">${ICON.send} Resend link</button>
+            <button class="btn small dark" id="btn-resend-top">${ICON.send} Reset &amp; send new link</button>
+            <span class="tiny muted">Pick the channel and write the reason in the dialog.</span>
           </div>`
         : `<div class="sendbar"><span class="tiny muted">${r.key === 'partner' ? 'Partner cannot send the link.' : 'Your role cannot send the link.'}</span></div>`
     }
   </div>`;
 
   const row = (k, v, mono, wide) => `<div class="vr${wide ? ' wide' : ''}"><span class="vk">${esc(k)}</span><span class="vv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
-  const vcard = (title, rows) => `<div class="card vcard">
+  const vcard = (title, rows, cols) => `<div class="card vcard">
     <div class="card-body">
       <div class="sect blockhead">${esc(title)}</div>
-      <div class="vgrid">${rows}</div>
+      <div class="vgrid${cols === 2 ? ' cols2' : ''}">${rows}</div>
     </div>
   </div>`;
 
@@ -686,27 +815,61 @@ function detailHTML(t) {
     row('Lock date', fmtDate(x.logDate)),
     row('Partner', t.partner),
     row('RM', t.rm),
-  ].join(''));
+  ].join(''), 2);
 
   const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
-  const qs = `<div class="card">
+  const against = x.notVerified ? 'Question 4, expected yes, customer said no.' : '';
+  const qs = r.key === 'partner'
+    ? (against
+        ? `<div class="card"><div class="card-body"><div class="sect blockhead">Answer against expectation</div>
+             <div class="oneline">${esc(against)}</div></div></div>`
+        : '')
+    : `<div class="card">
+        <div class="card-body">
+          <details class="qdet">
+            <summary><span class="sect blockhead inline">Mandatory questions</span>
+              <span class="tiny muted">6 questions${against ? ' · ' + esc(against) : ' · all as expected'}</span>
+              <span class="spacer"></span><span class="linkish">Show</span></summary>
+            <table class="tbl mt8">
+              <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
+              <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
+            </table>
+          </details>
+        </div>
+      </div>`;
+
+  /* checks: RM and SPOK only, three compact lines */
+  const checks = r.key === 'partner' ? '' : `<div class="card">
     <div class="card-body">
-      <div class="sect blockhead">Mandatory questions</div>
-      <table class="tbl">
-        <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
-        <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
-      </table>
+      <div class="sect blockhead">Checks</div>
+      <div class="chkline"><span class="ck">IP check</span><span class="cv">${x.verified ? 'Matched' : 'Not matched yet'}</span></div>
+      <div class="chkline"><span class="ck">VY check</span><span class="cv">${x.verified ? 'Video recorded · 0:12' : 'Not recorded yet'}</span></div>
+      <div class="chkline"><span class="ck">System locks</span><span class="cv">${x.verified ? 'No lock open' : x.notVerified ? '1 lock open' : '2 locks open'}</span></div>
     </div>
   </div>`;
 
+  /* partner: no media at all, one spoken line instead */
+  const said = r.key === 'partner' && x.notVerified
+    ? `<div class="card"><div class="card-body">
+        <div class="sect blockhead">What the customer said</div>
+        <div class="oneline">"The nominee name is spelled wrong in the policy."</div>
+      </div></div>`
+    : '';
+
+  const showScript = r.key !== 'partner';
   return `<div class="dwrap">
+    ${whyBanner(t)}
     ${header}
+    ${linkSentBlock(t)}
+    ${showScript ? scriptCard() : ''}
+    ${said}
     <div class="vcards">
       ${proposal}
       ${la}
       ${nominee}
       ${policy}
     </div>
+    ${checks}
     ${qs}
   </div>`;
 }
@@ -724,29 +887,77 @@ function auditRows(t, x) {
 }
 
 /* ---------- resend modal ---------- */
+function timelineEntries(t, x) {
+  const out = [];
+  const link = t.link || (x.link || '');
+  out.push({ at: t.linkSentAt, tone: 'mail', title: 'PIVC link sent - mail', tag: 'Automatic',
+    lines: [{ v: x.email }, { v: 'Verification link sent to the customer:' }, { link }] });
+  out.push({ at: t.linkSentAt, tone: 'wa', title: 'PIVC link sent - WhatsApp', tag: 'Automatic',
+    lines: [{ v: x.mob }, { v: 'New link:' }, { link }] });
+  out.push({ at: t.linkSentAt, tone: 'auto', title: 'Assigned to ' + t.verifier, tag: 'Auto (round-robin)', lines: [] });
+  t.resends.forEach((z) => out.push({
+    at: z.at,
+    title: 'Link resent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : z.channel === 'WhatsApp' ? 'WhatsApp' : 'mail'),
+    tag: 'Manual', tone: 'manual',
+    lines: [{ v: 'By ' + z.by + ' (' + z.role + ')' }, { v: 'Reason: ' + (z.reason || 'not recorded') }],
+  }));
+  (t.updates || []).forEach((u) => out.push({
+    at: u.at, title: 'Details updated from the customer', tag: 'Automatic', lines: [{ v: u.text }],
+  }));
+  t.remarks.forEach((m) => {
+    if (m.kind === 'resend') return;
+    if (m.role === 'system' && /Link sent/i.test(m.tag || '')) return;
+    out.push({
+      at: m.at,
+      title: m.tag || 'Remark',
+      tag: m.role === 'system' ? 'Automatic' : 'Manual',
+      lines: [{ v: (m.role === 'caller' ? 'Verifier' : m.by) + (m.text ? '' : '') }, { v: m.text }].filter((l) => l.v),
+    });
+  });
+  out.push({ at: t.entryDate, title: 'Case created from the offline MIS', tag: 'Automatic',
+    lines: [{ v: 'Source: the offline MIS upload' }] });
+  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 function sheetHTML() {
   if (!state.tl) return '';
   const t = ticketById(state.id);
   if (!t) return '';
   const x = extra(t);
-  const rows = auditRows(t, x);
-  return `<div class="sheetwrap" id="sheetwrap">
-    <aside class="sheet" role="dialog" aria-label="Timeline">
-      <div class="sheet-head">
+  const rows = timelineEntries(t, x);
+  return `<aside class="tlpanel" aria-label="Timeline">
+      <div class="tlpanel-head">
         <div>
-          <div class="sheet-title">Timeline</div>
-          <div class="tiny muted">${esc(t.customer)} · ${esc(tno(t))}</div>
+          <div class="tlpanel-title">Timeline</div>
+          <div class="tlpanel-sub">${esc(x.ome)} &middot; what the team did, newest first</div>
         </div>
         <span class="spacer"></span>
-        <button class="icon-btn" id="sheet-x" title="Close">✕</button>
+        <button class="btn ghost tlhide" id="sheet-x" title="Hide the timeline">Hide &#10005;</button>
       </div>
-      <div class="sheet-body">
+      <div class="tlthread">
         ${rows.length
-          ? rows.map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`).join('')
+          ? rows.map((a) => `<div class="tlentry">
+              <span class="tldot tone-${esc(a.tone || 'manual')}"></span>
+              <div class="tlwhen">${esc(fmtWhen(a.at))}</div>
+              <div class="tlwhat">${esc(a.title)}</div>
+              ${a.lines && a.lines.length
+                ? `<div class="tlbox">${a.lines.map((l) => l.link
+                    ? `<a class="tllink" href="#" data-inert="Open the verification link">${esc(l.link)}</a>`
+                    : `<div>${esc(l.v)}</div>`).join('')}</div>`
+                : ''}
+              <div class="tltag">${esc(a.tag)}</div>
+            </div>`).join('')
           : '<div class="empty">Nothing on the timeline yet.</div>'}
       </div>
-    </aside>
-  </div>`;
+    </aside>`;
+}
+
+function lastChannels(t) {
+  const rows = [{ at: t.linkSentAt, ch: 'Email + WhatsApp' }]
+    .concat((t.resends || []).map((z) => ({ at: z.at, ch: z.channel || 'Email' })))
+    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const ch = rows.length ? rows[0].ch : 'Email + WhatsApp';
+  return { email: /Email/.test(ch), wa: /WhatsApp/.test(ch) };
 }
 
 function modalHTML() {
@@ -754,6 +965,7 @@ function modalHTML() {
   const t = ticketById(state.id);
   if (!t) return '';
   const reset = state.modalMode === 'reset';
+  const x = extra(t);
   return `
   <div class="overlay" id="overlay">
     <div class="modal" role="dialog" aria-modal="true">
@@ -762,16 +974,21 @@ function modalHTML() {
           <div class="modal-title">${reset ? 'Reset and send a new link' : 'Send the verification link again'}</div>
           <div class="modal-sub">${esc(t.customer)} · ${esc(t.policyNo)}. ${
             reset
-              ? 'The link that is out now stops working. A new link is created and sent to the customer on email and WhatsApp.'
-              : 'The same link goes to the customer again on email and WhatsApp.'
+              ? 'The link that is out now stops working. A new link is created and sent on the channels you tick.'
+              : 'The same link goes to the customer again on the channels you tick.'
           } The reason you type here is saved in the link history and the remark log.</div>
         </div>
         <span class="spacer"></span>
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
       </div>
       <div class="modal-body">
+        <div class="chanlab">Send on</div>
+        <div class="chans">
+          <label class="chan"><input type="checkbox" data-ch="email" ${state.ch.email ? 'checked' : ''}><span class="cn">Email</span><span class="cv mono">${esc(x.email)}</span></label>
+          <label class="chan"><input type="checkbox" data-ch="wa" ${state.ch.wa ? 'checked' : ''}><span class="cn">WhatsApp</span><span class="cv mono">${esc(x.mob)}</span></label>
+        </div>
         <label for="resend-reason">Reason (required)</label>
-        <textarea id="resend-reason" placeholder="Example: the original link was never opened and the customer confirmed the mobile number on call."></textarea>
+        <textarea id="resend-reason" placeholder="Example: the original link was never opened and the customer confirmed the mobile number on call.">${esc(state.reasonDraft || '')}</textarea>
       </div>
       <div class="modal-foot">
         <span class="err" id="resend-err"></span>
@@ -802,9 +1019,9 @@ function render() {
                ${state.layout === 'list' ? listHTML() : boardHTML()}`
         }
       </main>
+      ${detail ? sheetHTML() : ''}
     </div>
     ${modalHTML()}
-    ${sheetHTML()}
     ${zoomHTML()}`;
 
   const sw = document.getElementById('roleswitch');
@@ -841,12 +1058,12 @@ document.addEventListener('click', (e) => {
     const d = document.getElementById('ms-dates');
     if (d) d.open = false;
   }
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#overlay,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,[data-ch],#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
-  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
+  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.ch = lastChannels(ticketById(el.dataset.resend)); state.reasonDraft = ''; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
   if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
   if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
@@ -889,11 +1106,22 @@ document.addEventListener('click', (e) => {
   }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
     state.modalMode = el.id === 'btn-resend-top' ? 'reset' : 'resend';
+    state.ch = lastChannels(ticketById(state.id));
+    state.reasonDraft = '';
     state.resendOpen = true; render();
     const b = document.getElementById('resend-reason'); if (b) b.focus();
     return;
   }
-  if (el.id === 'modal-cancel' || el.id === 'modal-x' || (el.id === 'overlay' && e.target === el)) {
+  if (el.dataset.ch) {
+    const k = el.dataset.ch;
+    const box = document.getElementById('resend-reason');
+    state.reasonDraft = box ? box.value : state.reasonDraft;
+    state.ch = Object.assign({ email: false, wa: false }, state.ch, { [k]: !state.ch[k] });
+    render();
+    const b2 = document.getElementById('resend-reason'); if (b2) b2.focus();
+    return;
+  }
+  if (el.id === 'modal-cancel' || el.id === 'modal-x' || (e.target === el && el.id === 'overlay')) {
     state.resendOpen = false; render(); return;
   }
   if (el.dataset.zoom) { state.zoom = { kind: el.dataset.zoom, rot: el.dataset.rot ? 90 : 0 }; render(); return; }
@@ -921,7 +1149,10 @@ document.addEventListener('click', (e) => {
     const box = document.getElementById('resend-reason');
     const text = box.value.trim();
     const err = document.getElementById('resend-err');
+    const on = state.ch || { email: true, wa: true };
+    if (!on.email && !on.wa) { err.textContent = 'Tick Email or WhatsApp before sending.'; return; }
     if (text.length < 8) { err.textContent = 'Write the reason before sending (at least a few words).'; box.focus(); return; }
+    const channel = on.email && on.wa ? 'Email + WhatsApp' : on.wa ? 'WhatsApp' : 'Email';
     const t = ticketById(state.id);
     const at = nowIso();
     const reset = state.modalMode === 'reset';
@@ -931,14 +1162,15 @@ document.addEventListener('click', (e) => {
       t.opened = '—';
       t.failedLogins = 0;
     }
-    t.resends.push({ at, by: role().person, role: role().label, reason: text, kind: reset ? 'reset' : 'resend' });
+    t.resends.push({ at, by: role().person, role: role().label, reason: text, channel, kind: reset ? 'reset' : 'resend' });
     t.remarks.push({
       at, by: role().person, role: role().label, kind: 'resend', tag: reset ? 'Link reset & sent' : 'Link sent',
-      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'}. Reason: ${text}`,
+      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'} on ${channel}. Reason: ${text}`,
     });
     state.resendOpen = false;
+    state.reasonDraft = '';
     save(); render();
-    toast(reset ? 'New link created and sent. The reason is saved in the link history.' : 'Link sent. The reason is saved in the link history.');
+    toast(`${reset ? 'New link created and sent' : 'Link sent'} on ${channel}. The reason is saved in the link history.`);
     return;
   }
 });

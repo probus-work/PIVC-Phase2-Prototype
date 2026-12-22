@@ -638,3 +638,178 @@ details.sec .secbody { padding:0 2px 12px; }
 .sheet-body .tlrow { display:flex; gap:8px; font-size:11.5px; padding:7px 0; border-bottom:1px dotted #eef1f7; }
 .sendbar .tiny.muted { flex:1 1 100%; }
 .vcards { align-items:start; }
+
+/* ---- review round 2: smaller cards, tighter case page ---- */
+.tcard { padding:6px 8px; }
+.tcard .tno { font-size:11px; }
+.tcard .crm { font-size:9.5px; }
+.tcard .tcf { margin-top:4px; gap:0; }
+.tcard .tcf .k { font-size:9px; }
+.tcard .tcf .v { font-size:10.5px; }
+.tcard .tc-actions { margin-top:6px; }
+.tcard .tc-actions .btn.small { padding:4px 8px; font-size:10.5px; }
+.col-body { gap:6px; }
+.col-head { padding:6px 8px; }
+.board { grid-auto-columns: 232px; gap:8px; }
+.vcards { gap:8px; }
+.vcard .card-body { padding:10px 12px; }
+.vgrid.cols2 { grid-template-columns: 1fr 1fr; column-gap:16px; }
+.vgrid.cols2 .vr { border-bottom:1px dotted #eef1f7; }
+.dwrap { gap:8px; }
+.dwrap > .card { margin:0; }
+.oneline { font-size:12px; color:#1b2559; }
+.chkline { display:flex; gap:10px; font-size:11.5px; padding:3px 0; border-bottom:1px dotted #eef1f7; }
+.chkline .ck { flex:0 0 120px; color:#6b7590; }
+.qdet > summary { list-style:none; cursor:pointer; display:flex; align-items:center; gap:10px; }
+.qdet > summary::-webkit-details-marker { display:none; }
+.sect.blockhead.inline { border:0; padding:0; margin:0; }
+
+/* six cards on one screen: label and value on one line, three fields */
+.tcard .tcf { display:grid; grid-template-columns:auto 1fr; column-gap:7px; row-gap:0; margin-top:3px; }
+.tcard .tcf .k { font-size:9px; font-weight:600; color:#8a93a8; line-height:1.5; }
+.tcard .tcf .v { font-size:10px; margin:0; line-height:1.5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tcard .tc-actions { margin-top:5px; }
+.tcard .tc-actions .btn.small { padding:3px 6px; font-size:10px; }
+.tcard { padding:6px 8px 7px; }
+
+/* tighter still so six cards clear one laptop screen */
+.tcard { padding:5px 7px 6px; border-radius:7px; }
+.tcard .tno { font-size:10.5px; }
+.tcard .crm { font-size:9px; }
+.tcard .tcf { margin-top:2px; }
+.tcard .tcf .k { font-size:8.5px; line-height:1.4; }
+.tcard .tcf .v { font-size:9.5px; line-height:1.4; }
+.tcard .tc-actions { margin-top:4px; }
+.tcard .tc-actions .btn.small { padding:2px 6px; font-size:9.5px; border-radius:5px; }
+.col-body { gap:4px; }
+.col-head { padding:5px 7px; }
+
+/* four fields plus the open control, still six to a screen */
+.tcard { padding:5px 7px 6px; }
+.tcard .tc-top { display:flex; align-items:center; gap:6px; }
+.tcard .tc-top .spacer { flex:1 1 auto; }
+.tcbtn { border:0; border-radius:5px; font-size:9px; font-weight:700; padding:2px 7px; cursor:pointer; line-height:1.5; }
+.tcbtn.primary { background:var(--navy,#2b3d83); color:#fff; }
+.tcbtn.ghost { background:#eef1fa; color:var(--navy,#2b3d83); border:1px solid #d6dcf0; }
+.tcard .tcf { margin-top:2px; grid-template-columns:auto 1fr; column-gap:6px; row-gap:0; }
+.tcard .tcf .k { font-size:8.5px; line-height:1.35; color:#8a93a8; font-weight:600; }
+.tcard .tcf .v { font-size:9.5px; line-height:1.35; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* ---- bucket in the shape of the reference: column header bar with count pill, labelled card rows ---- */
+.board { grid-auto-columns: 246px; gap: 10px; }
+.col { border:1px solid #dfe4f2; border-radius:9px; background:#fbfcff; overflow:hidden; }
+.col-head { display:flex; align-items:center; gap:8px; padding:8px 10px; font-size:10px; font-weight:800; letter-spacing:.06em; color:#fff; }
+.col-head .cnt { background:rgba(255,255,255,.28); border-radius:20px; padding:1px 8px; font-size:10px; font-weight:700; color:#fff; }
+.col.tone-new .col-head { background:#3d5afe; }
+.col.tone-prog .col-head { background:#f0a100; }
+.col.tone-res .col-head { background:#0f9d58; }
+.col.tone-esc .col-head { background:#e0483d; }
+.col.tone-aband .col-head { background:#7b8494; }
+.col-body { padding:8px; display:flex; flex-direction:column; gap:8px; }
+.col .noitems { border:1px dashed #dfe4f2; border-radius:7px; background:#fff; color:#9aa3b5; font-size:11px; padding:16px 8px; text-align:center; }
+.tcard { background:#fff; border:1px solid #e2e7f3; border-radius:8px; padding:9px 10px 10px; cursor:pointer; }
+.tcard:hover { border-color:#c3cde8; box-shadow:0 2px 8px rgba(20,30,70,.06); }
+.tc-num { display:flex; align-items:center; gap:5px; }
+.tc-num .tno { font-size:12px; font-weight:800; color:#1b2559; }
+.tc-ome { display:inline-flex; align-items:center; gap:5px; background:#eaf1fe; color:#2b3d83; border-radius:5px; padding:2px 7px; margin:5px 0 7px; font-size:10.5px; font-weight:700; }
+.tcard .tcf { display:block; }
+.tcard .tcf .k { font-size:9.5px; color:#8a93a8; font-weight:600; line-height:1.5; }
+.tcard .tcf .v { font-size:11px; color:#2a3350; margin:0 0 4px; line-height:1.4; }
+.tcbtn { border:0; border-radius:5px; font-size:9.5px; font-weight:700; padding:2px 7px; cursor:pointer; }
+.tcbtn.ghost { background:#eef1fa; color:#2b3d83; border:1px solid #d6dcf0; }
+.fgrid2 { margin-top:9px; grid-template-columns: repeat(5, minmax(0,1fr)); }
+.fbtns { display:flex; align-items:flex-end; gap:8px; }
+
+/* column header: label and count on one line, never clipped */
+.col-head { min-height: 30px; border-radius: 8px 8px 0 0; border-bottom: 0; }
+.col-head .cname { color: #fff; font-size: 10px; line-height: 1.2; white-space: nowrap; }
+.col-head .cnt { margin-left: auto; min-width: 18px; height: 18px; border-radius: 20px; background: rgba(255,255,255,.28); color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; padding: 0 6px; }
+.col { background: #fbfcff; }
+
+/* dense card, and the board ends at its tallest column */
+.col-body { min-height: 0; flex: 0 0 auto; padding: 7px; gap: 6px; }
+.col { min-height: 0; }
+.tcard { padding: 7px 9px 8px; }
+.tc-ome { margin: 3px 0 6px; }
+.tcard .tcf .k { font-size: 9.5px; line-height: 1.25; margin: 0; }
+.tcard .tcf .v { font-size: 11px; line-height: 1.3; margin: 0 0 2px; }
+.tcard .tcf > div:nth-last-child(-n+2) { margin-bottom: 0; }
+.main { padding-bottom: 18px; }
+.board { align-items: start; padding-bottom: 2px; }
+
+/* white work area like the reference, so a short column does not sit in a grey field */
+.main { background: #fff; }
+.app, .body { background: #fff; }
+
+/* six status columns share the width, and a resend action line on the RM card */
+.board { grid-template-columns: repeat(6, minmax(150px, 1fr)); grid-auto-flow: row; overflow-x: visible; }
+.tcard .tcf .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-foot { display: flex; justify-content: flex-end; margin-top: 3px; }
+.tlink { border: 0; background: transparent; color: #2b3d83; font: inherit; font-size: 9.5px; font-weight: 700; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.tlink:hover { color: #00789a; }
+.tcard .tc-foot { display: flex; justify-content: flex-end; margin-top: 3px; padding-top: 0; border-top: 0; }
+
+/* timeline: a panel that stays open beside the case and scrolls on its own */
+.tlpanel { flex: 0 0 372px; width: 372px; align-self: stretch; border-left: 1px solid #e6e9f2; background: #fff;
+  padding: 12px 14px 24px; position: sticky; top: 0; max-height: 100vh; overflow-y: auto; }
+.tlpanel-head { display: flex; align-items: flex-start; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid #eef1f7; margin-bottom: 12px; }
+.tlpanel-title { font-size: 13.5px; font-weight: 800; color: #1b2559; }
+.tlpanel-sub { font-size: 10.5px; color: #8a93a8; margin-top: 2px; }
+.tlhide { font-size: 11px; padding: 3px 9px; white-space: nowrap; }
+.tlthread { position: relative; padding-left: 18px; }
+.tlthread:before { content: ''; position: absolute; left: 4px; top: 6px; bottom: 4px; width: 1px; background: #e3e7f2; }
+.tlentry { position: relative; padding-bottom: 14px; }
+.tlentry .tldot { position: absolute; left: -18px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: #3d5afe; box-shadow: 0 0 0 2px #fff; }
+.tlwhen { font-size: 10.5px; color: #8a93a8; }
+.tlwhat { font-size: 11.5px; font-weight: 800; color: #1b2559; margin: 1px 0 4px; }
+.tlbox { background: #f5f7fb; border-radius: 6px; padding: 6px 8px; font-size: 10.5px; color: #3c4560; line-height: 1.45; word-break: break-word; }
+.tlbox .tllink { display: inline-block; color: #1d4ed8; font-size: 10px; word-break: break-all; text-decoration: none; }
+.tltag { display: inline-block; margin-top: 5px; font-size: 9.5px; color: #6b7590; background: #f2f4f9; border: 1px solid #e6e9f2; border-radius: 4px; padding: 1px 6px; }
+
+/* six equal columns in the content width at a laptop viewport: no sideways scroll, no clipped values */
+.board { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; overflow-x: hidden; }
+.tcard .tcf .v { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.tldot.tone-mail { background: #2b3d83; }
+.tldot.tone-wa { background: #00b0cb; }
+.tldot.tone-auto { background: #6f7bf7; }
+.tldot.tone-manual { background: #3d5afe; }
+
+/* why a case is not verified, at the top of the case */
+.whybanner { border: 1px solid #f2c9c5; border-left: 4px solid #e0483d; background: #fdf2f1; border-radius: 8px; padding: 9px 12px; margin-bottom: 10px; }
+.whyhead { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; color: #a8291f; }
+.whyflag { background: #e0483d; color: #fff; border-radius: 4px; padding: 1px 7px; font-size: 9.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.whytext { font-size: 12px; color: #3a2530; margin-top: 5px; line-height: 1.45; }
+.whymeta { font-size: 10.5px; color: #96706c; margin-top: 4px; }
+
+/* the customer spoken line, on the case */
+.scriptcard { margin-bottom: 10px; }
+.scriptline { display: flex; gap: 8px; align-items: flex-start; font-size: 11.5px; color: #1b2559; line-height: 1.5; margin: 4px 0; }
+.scriptline p { margin: 0; }
+.scnum { flex: 0 0 18px; height: 18px; border-radius: 50%; background: #eaf1fe; color: #2b3d83; font-size: 10px; font-weight: 800; display: grid; place-items: center; margin-top: 1px; }
+.scriptcue { font-size: 10px; font-weight: 800; color: #00789a; text-transform: uppercase; letter-spacing: .06em; margin: 3px 0 3px 26px; }
+.scriptcue .muted { text-transform: none; letter-spacing: 0; font-weight: 600; color: #8a93a8; }
+.rolebar .tag { white-space: nowrap; flex: 0 0 auto; }
+
+/* link sent: per-channel state at a glance, newest first */
+.lscard { margin-bottom: 10px; }
+.lsgrid { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #e6e9f2; border-radius: 8px; overflow: hidden; background: #fff; }
+.lscol { min-width: 0; }
+.lscol + .lscol { border-left: 1px solid #e6e9f2; }
+.lshead { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 5px 10px; }
+.lshead.email { background: #eef2fb; color: #2b3d83; border-bottom: 1px solid #dde4f5; }
+.lshead.wa { background: #e8f7ef; color: #0f7a45; border-bottom: 1px solid #cfe9da; }
+.lsrow { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 11px; color: #3c4560; border-bottom: 1px solid #f2f4f9; }
+.lsrow:last-child { border-bottom: 0; }
+.lspill { margin-left: auto; font-size: 9.5px; font-weight: 800; color: #0f7a45; background: #e8f7ef; border: 1px solid #cfe9da; border-radius: 20px; padding: 1px 8px; }
+.lsempty { padding: 7px 10px; font-size: 10.5px; color: #9aa3b5; }
+
+/* resend / new link dialog: channels with the destination, then the reason */
+.modal { width: 430px; }
+.chanlab { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6b7590; margin-bottom: 5px; }
+.chans { display: flex; flex-direction: column; gap: 6px; margin-bottom: 11px; }
+.chan { display: flex; align-items: center; gap: 8px; border: 1px solid #e2e7f3; border-radius: 7px; padding: 7px 9px; cursor: pointer; }
+.chan:hover { border-color: #c3cde8; }
+.chan input { width: 14px; height: 14px; accent-color: #2b3d83; margin: 0; }
+.chan .cn { font-size: 11.5px; font-weight: 700; color: #1b2559; min-width: 66px; }
+.chan .cv { font-size: 11px; color: #4a5470; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chan .cv { text-transform: none; letter-spacing: 0; }
