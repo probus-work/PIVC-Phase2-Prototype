@@ -49,15 +49,26 @@ const STAGES = [
 const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key: s.key, label: s.label })));
 
 const BLANK_FILTERS = {
-  product: 'all', company: 'all', region: 'all', branch: 'all', division: 'all',
-  statusType: 'all', entryDate: '', issueDate: '', logDate: '', searchBy: 'all', q: '',
+  product: 'all', company: 'all', region: 'all', branch: 'all',
+  statusType: 'all', dates: ['issue'], from: '', to: '', searchBy: 'all', q: '',
 };
+const DATE_FIELDS = [
+  { key: 'issue', label: 'Issue date' },
+  { key: 'lock', label: 'Lock date' },
+  { key: 'login', label: 'Login date' },
+];
+function dateOf(t, key) {
+  if (key === 'issue') return String(t.lockDate || '').slice(0, 10);
+  if (key === 'lock') return String(t.entryDate || '').slice(0, 10);
+  return String(t.linkSentAt || '').slice(0, 10);
+}
 
 const state = {
   role: 'rm',
   view: 'board',
   layout: 'cards',
   tl: false,
+  msOpen: false,
   modalMode: 'resend',
   id: null,
   kpi: 'all',
@@ -147,17 +158,30 @@ function filterMatch(t) {
   if (f.company !== 'all' && t.company !== f.company) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
   if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
-  if (f.division !== 'all' && t.division !== f.division) return false;
+
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
-  if (f.entryDate && String(t.entryDate || '').slice(0, 10) < f.entryDate) return false;
-  if (f.issueDate && String(t.lockDate || '').slice(0, 10) < f.issueDate) return false;
-  if (f.logDate && String(t.entryDate || '').slice(0, 10) < f.logDate) return false;
+  if (f.from || f.to) {
+    const keys = (f.dates && f.dates.length) ? f.dates : ['issue'];
+    const hit = keys.some((k) => {
+      const d = dateOf(t, k);
+      if (!d) return false;
+      if (f.from && d < f.from) return false;
+      if (f.to && d > f.to) return false;
+      return true;
+    });
+    if (!hit) return false;
+  }
   const q = String(f.q || '').trim().toLowerCase();
   if (q) {
+    const x = extra(t);
     const pool =
       f.searchBy === 'policy' ? [t.policyNo]
       : f.searchBy === 'name' ? [t.customer]
-      : [t.policyNo, t.customer];
+      : f.searchBy === 'mobile' ? [x.mob, String(x.mob).replace(/\D/g, '')]
+      : f.searchBy === 'pan' ? [x.pan]
+      : f.searchBy === 'application' ? [t.appNo]
+      : f.searchBy === 'ome' ? [x.ome, t.ticketNo]
+      : [t.policyNo, t.customer, t.appNo, x.pan, x.ome, t.ticketNo, x.mob];
     if (!pool.some((v) => String(v || '').toLowerCase().includes(q))) return false;
   }
   return true;
@@ -278,14 +302,38 @@ function opts(list, cur, allLabel) {
   return head + list.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
 }
 
+function dateBarHTML() {
+  const f = state.f;
+  const chosen = (f.dates || []).map((k) => (DATE_FIELDS.find((d) => d.key === k) || {}).label).filter(Boolean);
+  const label = chosen.length ? chosen.join(', ') : 'Pick dates';
+  return `<div class="datebar">
+    <div class="dbgroup">
+      <span class="dblabel">Date</span>
+      <details class="ms" ${state.msOpen ? 'open' : ''} id="ms-dates">
+        <summary>${esc(label)}<span class="caret">${ICON.caret}</span></summary>
+        <div class="msmenu">
+          ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
+        </div>
+      </details>
+      <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
+      <span class="dbto">to</span>
+      <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
+    </div>
+    <span class="spacer"></span>
+    <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
+    <div class="seg" role="group" aria-label="Cards or list">
+      <button class="segbtn ${state.layout === 'cards' ? 'on' : ''}" data-layout="cards">Cards</button>
+      <button class="segbtn ${state.layout === 'list' ? 'on' : ''}" data-layout="list">List</button>
+    </div>
+  </div>`;
+}
+
 function filtersHTML() {
   const rows = scoped();
   const uniq = (k) => [...new Set(rows.map((t) => t[k]).filter(Boolean))].sort();
   const branches = [...new Set(rows.map(branchOf).filter(Boolean))].sort();
   const r = role();
   const f = state.f;
-  const dateField = (key, label) =>
-    `<div class="field"><label>${label}</label><input type="date" id="f-${key}" value="${esc(f[key])}" title="Shows cases on or after this date"></div>`;
   const regionField =
     r.key === 'compliance' || r.branches
       ? `<div class="field"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
@@ -297,6 +345,10 @@ function filtersHTML() {
     : r.branch
       ? `<div class="field"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
       : '';
+  const searchOpts = [
+    ['all', 'All'], ['mobile', 'Mobile number'], ['pan', 'PAN'], ['application', 'Application number'],
+    ['policy', 'Policy number'], ['ome', 'OME number'], ['name', 'Customer name'],
+  ];
   return `
   <div class="card fcard">
     <div class="fgrid">
@@ -304,29 +356,17 @@ function filtersHTML() {
       <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
       ${regionField}
       ${branchField}
-      <div class="field"><label>Division</label><select id="f-division">${opts(uniq('division'), f.division, 'All')}</select></div>
-      <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
-      ${dateField('entryDate', 'Entry date')}
-      ${dateField('issueDate', 'Issue date')}
-      ${dateField('logDate', 'Log date')}
+      <div class="field"><label>Status type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
       <div class="field"><label>Search by</label>
         <select id="f-searchBy">
-          <option value="all" ${f.searchBy === 'all' ? 'selected' : ''}>All</option>
-          <option value="policy" ${f.searchBy === 'policy' ? 'selected' : ''}>Policy number</option>
-          <option value="name" ${f.searchBy === 'name' ? 'selected' : ''}>Name</option>
+          ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
-      <div class="field"><label>Search value</label><input id="f-q" placeholder="Policy number or name" value="${esc(f.q)}"></div>
+      <div class="field"><label>Search value</label><input id="f-q" placeholder="Type and press Enter" value="${esc(f.q)}"></div>
     </div>
     <div class="frow">
       <button class="btn primary" id="btn-search">Search</button>
       <button class="btn ghost" id="btn-reset">Reset</button>
-      <span class="spacer"></span>
-      <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
-      <div class="seg" role="group" aria-label="Cards or list">
-        <button class="segbtn ${state.layout === 'cards' ? 'on' : ''}" data-layout="cards">Cards</button>
-        <button class="segbtn ${state.layout === 'list' ? 'on' : ''}" data-layout="list">List</button>
-      </div>
     </div>
   </div>`;
 }
@@ -336,9 +376,7 @@ function cardActions(t) {
   if (r.key === 'compliance') {
     return `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>`;
   }
-  return `<button class="btn small primary" data-open="${esc(t.id)}">Open</button>${
-    r.rights.resend ? `<button class="btn small ghost" data-resend="${esc(t.id)}">${ICON.send} Resend link</button>` : ''
-  }`;
+  return `<button class="btn small primary" data-open="${esc(t.id)}">Open</button>`;
 }
 
 function cardHTML(t) {
@@ -347,22 +385,15 @@ function cardHTML(t) {
   <article class="tcard tone-${stage.tone}" ${role().key === 'compliance' ? '' : `data-open="${esc(t.id)}"`}>
     <div class="tc-top">
       <span class="tno">${esc(tno(t))}</span>
-      <button class="copybtn" data-inert="Copy ticket number" title="Copy">${ICON.copy}</button>
-    </div>
-    <div class="crmrow">
       <span class="crm">${esc(t.crmId || '—')}</span>
-      <button class="copybtn" data-inert="Copy CRM id" title="Copy">${ICON.copy}</button>
     </div>
     <div class="tcf">
       <div class="k">Policy No</div><div class="v mono">${esc(t.policyNo)}</div>
       <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
-      <div class="k">Product</div><div class="v">${esc(t.product)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
-      <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
+      <div class="k">Partner</div><div class="v">${esc(t.partner)}</div>
     </div>
-    <div class="tc-pill">${pill(t.pivcStatus)}</div>
     <div class="tc-actions">${cardActions(t)}</div>
-    <div class="tc-foot">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))} <span class="dot">·</span> PIVC</div>
   </article>`;
 }
 
@@ -376,36 +407,6 @@ function boardHTML() {
         <div class="col-body">${items.length ? items.map(cardHTML).join('') : `<div class="noitems">No tickets</div>`}</div>
       </section>`;
     }).join('')}
-  </div>`;
-}
-
-/* ---------- list view: the same rows as a dense table ---------- */
-function listHTML() {
-  const rows = visible();
-  const canDl = role().key === 'compliance';
-  return `<div class="card listcard">
-    <table class="tbl listtbl">
-      <thead><tr>
-        <th>Ticket</th><th>CRM</th><th>Customer</th><th>Policy No</th><th>Application No</th>
-        <th>Product</th><th>Company</th><th>Partner</th><th>Region / Branch</th><th>Status</th><th>Last link</th><th></th>
-      </tr></thead>
-      <tbody>
-        ${rows.length ? rows.map((t) => `<tr class="lrow" ${canDl ? '' : `data-open="${esc(t.id)}"`}>
-          <td class="mono">${esc(tno(t))}</td>
-          <td class="mono">${esc(t.crmId || '—')}</td>
-          <td><b>${esc(t.customer)}</b></td>
-          <td class="mono">${esc(t.policyNo)}</td>
-          <td class="mono">${esc(t.appNo)}</td>
-          <td>${esc(t.product)}</td>
-          <td>${esc(t.company)}</td>
-          <td>${esc(t.partner)}</td>
-          <td>${esc(t.region)} · ${esc(branchOf(t))}</td>
-          <td>${pill(t.pivcStatus)}</td>
-          <td class="mono">${esc(t.linkSentAt ? fmtDateTime(t.linkSentAt) : fmtDate(t.entryDate))}</td>
-          <td>${canDl ? `<button class="btn small ghost" data-dl="${esc(t.id)}">${ICON.dl} Download</button>` : ''}</td>
-        </tr>`).join('') : `<tr><td colspan="12" class="noitems">No tickets match the filter.</td></tr>`}
-      </tbody>
-    </table>
   </div>`;
 }
 
@@ -595,176 +596,102 @@ function detailHTML(t) {
   const r = role();
   const rights = r.rights;
   const x = extra(t);
-  const canDl = !!rights.download;
-  const linkUrl = t.link || x.link;
+  const canDl = r.key === 'rm';
   const resends = [...t.resends].sort((a, b) => (a.at < b.at ? 1 : -1));
-  const canComment = (r.key === 'rm' || r.key === 'spok') && t.pivcStatus === 'Under Review';
+  const sends = [
+    { at: t.linkSentAt, how: 'Email' },
+    ...resends.map((z) => ({ at: z.at, how: z.channel || 'Email' })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1));
 
-  /* header */
   const header = `<div class="card dhead">
     <div class="dhrow">
       <div style="min-width:0">
         <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
         <div class="dhname">${esc(t.customer.toUpperCase())} ${pill(t.pivcStatus)}</div>
         <div class="dhmeta">
+          <span>OME <b class="mono">${esc(x.ome)}</b></span><span class="sep">·</span>
           <span>Policy No. <b class="mono">${esc(t.policyNo)}</b></span><span class="sep">·</span>
           <span>Application No. <b class="mono">${esc(t.appNo)}</b></span><span class="sep">·</span>
-          <span class="mono">${esc(x.ome)}</span><span class="sep">·</span>
-          <span>${esc(t.company.toUpperCase())}</span><span class="sep">·</span>
-          <span>${esc(t.product.toUpperCase())}</span><span class="sep">·</span>
-          <span>MIS language: ${esc(x.misLanguage)}</span>
+          <span>${esc(t.product)}</span><span class="sep">·</span>
+          <span>${esc(t.company)}</span><span class="sep">·</span>
+          <span>Partner <b>${esc(t.partner)}</b></span><span class="sep">·</span>
+          <span>RM <b>${esc(t.rm)}</b></span>
         </div>
-        <button class="tltoggle" id="btn-tl">${state.tl ? 'Hide timeline' : 'Show timeline'}</button>
-        ${state.tl
-          ? `<div class="tlbody">${auditRows(t, x)
-              .map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`)
-              .join('')}</div>`
-          : ''}
       </div>
       <div class="dhact">
-        <span class="cochip"><b>${esc(t.company.split(' ').map((w) => w[0]).join('').slice(0, 2))}</b>${esc(t.company)}</span>
-        ${rights.resend ? `<button class="btn danger" id="btn-resend-top">Reset &amp; send link</button>` : ''}
-        ${canDl ? `<button class="btn ghost" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
+        <button class="btn ghost small" id="btn-tl">Timeline</button>
+        ${canDl ? `<button class="btn ghost small" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
     </div>
+    ${
+      rights.resend
+        ? `<div class="sendbar">
+            <input class="reasonin" id="send-reason" placeholder="Reason for sending again (saved with the send)">
+            <button class="btn small primary" data-send="email">${ICON.send} Reset &amp; send email</button>
+            <button class="btn small dark" data-send="both">${ICON.send} Reset &amp; send email + WhatsApp</button>
+            <span class="tiny muted">Email goes on its own; WhatsApp only from the second button.</span>
+          </div>`
+        : `<div class="sendbar"><span class="tiny muted">${r.key === 'partner' ? 'Partner cannot send the link.' : 'Your role cannot send the link.'}</span></div>`
+    }
   </div>`;
 
-  /* customer link: no copy, no open, only the two sends */
-  const sends = [
-    { at: t.linkSentAt, e: 'Sent', w: 'Sent', reason: 'First send' },
-    ...resends.map((z) => ({ at: z.at, e: 'Sent', w: 'Sent', reason: z.reason || (z.kind === 'reset' ? 'Reset and sent a new link' : 'Resent') })),
-  ].sort((a, b) => (a.at < b.at ? 1 : -1));
-  const latestReason = sends[0] ? sends[0].reason : '';
-  const link = `<div class="card">
-    <div class="card-body">
-      <div class="sect">Customer link</div>
-      <div class="linkline mono">${esc(linkUrl)}</div>
-      <div class="tiny muted mt6">Status <b class="green">Active</b> · ${esc(x.expiry)} · opened ${esc(x.opened)} · failed logins ${esc(String(x.failedLogins))}</div>
-      <div class="sendrow">
-        ${
-          rights.resend
-            ? `<button class="btn small ghost" id="btn-sendmail">${ICON.send} Send email</button>`
-            : `<button class="btn small ghost" disabled>Send email</button>`
-        }
-        <span class="to">To <b>${esc(x.email)}</b></span>
-        ${
-          rights.resend
-            ? `<button class="btn small ghost" id="btn-sendwa">${ICON.send} Send WhatsApp</button>`
-            : `<button class="btn small ghost" disabled>Send WhatsApp</button>`
-        }
-        <span class="to">To <b class="mono">${esc(x.mob)}</b></span>
-      </div>
-      <div class="sect mt10">Link history · newest first</div>
-      <table class="tbl sendtbl">
-        <thead><tr><th style="width:26%">When</th><th style="width:12%">Email</th><th style="width:14%">WhatsApp</th><th>Reason</th></tr></thead>
-        <tbody>${sends.map((s) => `<tr><td class="mono">${esc(fmtDateTime(s.at))}</td><td>${s.e}</td><td>${s.w}</td><td>${esc(s.reason)}</td></tr>`).join('')}</tbody>
-      </table>
-      <div class="tiny muted mt6">First sent ${esc(fmtDateTime(t.linkSentAt))} · sent ${1 + resends.length} time${resends.length ? 's' : ''} in total${latestReason ? ` · last reason: ${esc(latestReason)}` : ''}.</div>
-    </div>
-  </div>`;
-
-  /* identity */
-  const identity = `<div class="card">
-    <div class="card-body">
-      <div class="sect">Identity check – PAN card · photo · video</div>
-      <div class="tiles">
-        ${['pan', 'photo', 'video'].map((k) => `<div class="tile">
-          ${tile(k, x, t)}
-          <div class="tileacts">
-            <button class="linkish" data-zoom="${k}">Full screen</button>
-            <button class="linkish" data-zoom="${k}" data-rot="1">Rotate</button>
-            ${k === 'video' ? (canDl ? `<a class="linkish" href="#" data-inert="Download recording">${ICON.dl} Download</a>` : `<span class="tiny muted">Watch only</span>`) : ''}
-          </div>
-          <div class="tilecap">${k === 'pan' ? 'PAN card (on record)' : k === 'photo' ? 'Photo (on record)' : 'Live check video'}</div>
-        </div>`).join('')}
-      </div>
-      <div class="match">
-        <div class="matchhead">PAN card vs policy entry <span class="pill green">${x.verified ? 'all match' : x.notVerified ? '1 mismatch' : 'not checked yet'}</span></div>
-        <div class="matchrow"><span>PAN Number</span><b class="mono">${esc(x.pan)}</b><span class="ok">${x.verified ? '✓' : x.notVerified ? '✗' : '·'} (proposer)</span></div>
-        <div class="matchrow"><span>Name</span><b>${esc(t.customer.toUpperCase())}</b><span class="ok">${x.verified || x.notVerified ? '✓' : '·'}</span></div>
-        <div class="matchrow"><span>Father's name</span><b>${esc(x.father)}</b><span class="mut">·</span></div>
-        <div class="matchrow"><span>Date of Birth</span><b>${esc(x.dob)}</b><span class="ok">${x.verified ? '✓' : x.notVerified ? '✗' : '·'}</span></div>
-        <div class="matchrow"><span>Mobile</span><b class="mono">${esc(x.mob)}</b><span class="ok">✓ (valid; ${x.verified ? 'customer logged in' : 'customer has not logged in yet'})</span></div>
-      </div>
-    </div>
-  </div>`;
-
-  const row = (k, v, mono) => `<div class="pr"><span class="pk">${esc(k)}</span><span class="pv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
-  const block = (title, grid) => `<div class="card">
+  const row = (k, v, mono, wide) => `<div class="vr${wide ? ' wide' : ''}"><span class="vk">${esc(k)}</span><span class="vv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
+  const vcard = (title, rows) => `<div class="card vcard">
     <div class="card-body">
       <div class="sect blockhead">${esc(title)}</div>
-      <div class="pgrid">${grid}</div>
+      <div class="vgrid">${rows}</div>
     </div>
   </div>`;
 
-  const proposal = block('Proposal', [
+  const proposal = vcard('Proposal detail', [
     row('Name', t.customer.toUpperCase()),
-    row('Date of Birth', x.dob),
-    row('Mobile Number', x.mob, 1),
-    row('Alternate Mobile Number', x.altMob, 1),
-    row('Email', x.email),
-    row('Address', x.address),
-    row('PAN Number', x.pan, 1),
+    row('Date of birth', x.dob),
+    row('Mobile number', x.mob, 1),
+    row('Alternate mobile', x.altMob, 1),
+    row('Email', x.email, 0, 1),
+    row('Address', x.address, 0, 1),
+    row('PAN number', x.pan, 1),
     row('Nationality', x.nationality),
-    row('NRI Mobile Number', x.nri),
   ].join(''));
 
-  const la = block('LA – life assured', [
-    row('Life Assured Name', x.life.name.toUpperCase()),
-    row('Date of Birth', x.life.dob),
-    row('Mobile Number', x.life.mob, 1),
-    row('PAN Number', x.life.pan, 1),
-    row('Email', x.life.email),
+  const la = vcard('Life assured detail', [
+    row('Name', x.life.name.toUpperCase()),
+    row('Date of birth', x.life.dob),
+    row('Mobile number', x.life.mob, 1),
+    row('PAN number', x.life.pan, 1),
+    row('Email', x.life.email, 0, 1),
   ].join(''));
 
-  const nominee = block('Nominee', [
+  const nominee = vcard('Nominee detail', [
     row('Name', x.nominee.name.toUpperCase()),
-    row('Date of Birth', x.nominee.dob),
+    row('Date of birth', x.nominee.dob),
     row('Relation', x.nominee.relation),
   ].join(''));
 
-  const policy = block('Policy', [
-    row('Application Number', t.appNo, 1),
-    row('Policy Number', t.policyNo, 1),
+  const policy = vcard('Policy detail', [
+    row('Policy number', t.policyNo, 1, 1),
+    row('Application number', t.appNo, 1, 1),
     row('Product', t.product),
-    row('Sub Product', t.subProduct),
+    row('Sub product', t.subProduct),
     row('Company', t.company),
-    row('Paying Mode', x.payMode),
+    row('Paying mode', x.payMode),
     row('Plan', x.plan),
-    row('Variant', x.variant),
-    row('Policy Term', x.term),
-    row('Premium Paying Term', x.ppt),
-    row('PPT Mode', x.pptMode),
+    row('Policy term', x.term),
+    row('Premium paying term', x.ppt),
     row('Rider', x.rider),
-    row('Log date', fmtDate(x.logDate)),
-    row('Start date', x.startDate === '—' ? '—' : fmtDate(x.startDate)),
-    row('Issue date', x.issueDate === '—' ? '—' : fmtDate(x.issueDate)),
-    row('Sum Assured', x.sumAssured),
-    row('Net Premium', x.netPremium),
-    row('Gross Premium', x.grossPremium),
-    row('Existing customer', x.existingCustomer),
-    row('Interstate', x.interstate),
+    row('Sum assured', x.sumAssured),
+    row('Net premium', x.netPremium),
+    row('Gross premium', x.grossPremium),
+    row('Issue date', fmtDate(x.issueDate)),
+    row('Lock date', fmtDate(x.logDate)),
+    row('Partner', t.partner),
+    row('RM', t.rm),
   ].join(''));
 
-  const other = block('Partner and other details', [
-    row('Partner name', t.partner),
-    row('Partner code', t.partnerCode || '—', 1),
-    row('RM', t.rm.toUpperCase()),
-    row('Region', t.region),
-    row('Branch', branchOf(t)),
-    row('Division', t.division),
-    row('Occupation', x.occupation),
-    row('Qualification', x.education),
-    row('Annual income', x.income),
-    row('RM contact', x.rmPhone + '   ' + x.rmMail, 1),
-    row('POSP contact', x.pospPhone + '   ' + x.pospMail, 1),
-  ].join(''));
-
-  /* mandatory questions */
   const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
   const qs = `<div class="card">
     <div class="card-body">
-      <div class="sect">Mandatory questions</div>
+      <div class="sect blockhead">Mandatory questions</div>
       <table class="tbl">
         <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
         <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
@@ -772,55 +699,15 @@ function detailHTML(t) {
     </div>
   </div>`;
 
-  /* checks */
-  const state_ = (ok, text) => (ok ? `<span class="pill green">${esc(text)}</span>` : `<span class="mut">${esc(text)}</span>`);
-  const checks = `<div class="card">
-    <div class="card-body">
-      <div class="sect">Checks</div>
-      <div class="checks">
-        <div class="chk"><span class="ck">Login – PAN card scan</span><span class="cv">${state_(x.verified, x.verified ? 'Logged in · ' + fmtDateTime(t.linkSentAt) : 'Not logged in yet.')}</span></div>
-        <div class="chk"><span class="ck">T&amp;C – customer consent</span><span class="cv">${state_(x.verified, x.verified ? 'Accepted · ' + fmtDateTime(t.linkSentAt) : 'Not accepted yet.')}</span></div>
-        <div class="chk"><span class="ck">Live check – live person + spoken line</span><span class="cv">${state_(x.verified, x.verified ? 'Recorded · 0:12' : 'Not recorded yet.')}</span></div>
-        <div class="chk"><span class="ck">Customer queries</span><span class="cv">${x.notVerified ? '1 query: "The nominee name is spelled wrong in the policy."' : 'No queries raised.'}</span></div>
-      </div>
-    </div>
-  </div>`;
-
-  /* remarks: the log, plus a comment box only where comments are allowed */
-  const composer = canComment
-    ? `<div class="composer">
-        <textarea id="remark-text" placeholder="Comment for the record. Only RM and SPOK can comment, and only while a case is Under Review."></textarea>
-        <div class="composer-row">
-          <button class="btn primary small" id="btn-remark">Add comment</button>
-          <span class="hint">Saved against ${esc(r.person)} with the date and time.</span>
-        </div>
-      </div>`
-    : `<div class="composer"><div class="ro-lock">${ICON.lock} ${
-        r.key === 'partner' ? 'Partner cannot comment on a case.'
-        : r.key === 'compliance' ? 'Compliance reads the log and downloads the case. No comment.'
-        : r.key === 'region' ? 'Region Admin cannot comment on a case.'
-        : 'Comments open only while a case is Under Review.'
-      }</div></div>`;
-  const remarks = `<div class="card">
-    <div class="card-head"><div class="card-title">Remarks</div>
-      <span class="spacer"></span>
-      <span class="tiny muted">Why a case was marked not verified, what the partner corrected, why a link was sent again</span></div>
-    <div class="card-body" style="padding:2px 12px">${logHTML(t)}</div>
-    ${composer}
-  </div>`;
-
   return `<div class="dwrap">
     ${header}
-    ${link}
-    ${identity}
-    ${proposal}
-    ${la}
-    ${nominee}
-    ${policy}
-    ${other}
+    <div class="vcards">
+      ${proposal}
+      ${la}
+      ${nominee}
+      ${policy}
+    </div>
     ${qs}
-    ${checks}
-    ${remarks}
   </div>`;
 }
 
@@ -829,7 +716,7 @@ function auditRows(t, x) {
   rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to Link Sent' });
   t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link resent · reason saved in the remark log' }));
   t.remarks.forEach((m) => {
-    if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: 'Status set to ' + (t.pivcStatus || 'Not Verified') + ' · reason recorded' });
+    if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: m.tag || 'Remark recorded' });
     else if (m.kind === 'resend') return;
     else rows.push({ when: m.at, who: m.role === 'customer' ? 'customer' : m.by, what: m.tag });
   });
@@ -837,6 +724,31 @@ function auditRows(t, x) {
 }
 
 /* ---------- resend modal ---------- */
+function sheetHTML() {
+  if (!state.tl) return '';
+  const t = ticketById(state.id);
+  if (!t) return '';
+  const x = extra(t);
+  const rows = auditRows(t, x);
+  return `<div class="sheetwrap" id="sheetwrap">
+    <aside class="sheet" role="dialog" aria-label="Timeline">
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title">Timeline</div>
+          <div class="tiny muted">${esc(t.customer)} · ${esc(tno(t))}</div>
+        </div>
+        <span class="spacer"></span>
+        <button class="icon-btn" id="sheet-x" title="Close">✕</button>
+      </div>
+      <div class="sheet-body">
+        ${rows.length
+          ? rows.map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`).join('')
+          : '<div class="empty">Nothing on the timeline yet.</div>'}
+      </div>
+    </aside>
+  </div>`;
+}
+
 function modalHTML() {
   if (!state.resendOpen) return '';
   const t = ticketById(state.id);
@@ -885,12 +797,14 @@ function render() {
             ? `${rolebarHTML()}${detailHTML(detail)}`
             : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b></div>
                ${rolebarHTML()}
+               ${dateBarHTML()}
                ${filtersHTML()}
                ${state.layout === 'list' ? listHTML() : boardHTML()}`
         }
       </main>
     </div>
     ${modalHTML()}
+    ${sheetHTML()}
     ${zoomHTML()}`;
 
   const sw = document.getElementById('roleswitch');
@@ -922,7 +836,12 @@ function toast(msg) {
 
 /* ---------- events ---------- */
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-resend],[data-inert],[data-zoom],[data-rot],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-resend,#btn-resend-top,#btn-remark,#modal-send,#modal-cancel,#modal-x,#overlay,#btn-sendmail,#btn-sendwa,#zoom-x,#zoomoverlay');
+  if (state.msOpen && !(e.target.closest && e.target.closest('#ms-dates'))) {
+    state.msOpen = false;
+    const d = document.getElementById('ms-dates');
+    if (d) d.open = false;
+  }
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
@@ -934,10 +853,40 @@ document.addEventListener('click', (e) => {
   if (el.id === 'btn-search') { render(); toast('Filters applied.'); return; }
   if (el.id === 'btn-reset') {
     state.f = Object.assign({}, BLANK_FILTERS);
+    state.msOpen = false;
     render(); return;
   }
   if (el.id === 'btn-back') { state.view = 'board'; state.id = null; state.tl = false; render(); window.scrollTo(0, 0); return; }
-  if (el.id === 'btn-tl') { state.tl = !state.tl; render(); return; }
+  if (el.id === 'btn-tl') { state.tl = true; render(); return; }
+  if (el.id === 'sheet-x' || (el.id === 'sheetwrap' && e.target === el)) { state.tl = false; render(); return; }
+  if (el.closest && el.closest('#ms-dates')) { state.msOpen = true; }
+  if (el.dataset.date) {
+    const k = el.dataset.date;
+    const list = state.f.dates || [];
+    state.f.dates = list.includes(k) ? list.filter((d) => d !== k) : list.concat([k]);
+    state.msOpen = true;
+    render(); return;
+  }
+  if (el.dataset.send) {
+    const t = ticketById(state.id);
+    const box = document.getElementById('send-reason');
+    const reason = box ? box.value.trim() : '';
+    const at = nowIso();
+    const both = el.dataset.send === 'both';
+    const base = extra(t).link;
+    t.link = base.split('?')[0] + '?v=' + Date.now().toString(36);
+    t.opened = '—';
+    t.failedLogins = 0;
+    t.resends.push({ at, by: role().person, role: role().label, reason, channel: both ? 'Email + WhatsApp' : 'Email', kind: 'reset' });
+    t.remarks.push({
+      at, by: role().person, role: role().label, kind: 'resend',
+      tag: both ? 'Reset & sent · email + WhatsApp' : 'Reset & sent · email',
+      text: `Link reset and sent on ${both ? 'email and WhatsApp' : 'email'}.${reason ? ' Reason: ' + reason : ''}`,
+    });
+    save(); render();
+    toast(both ? 'New link sent on email and WhatsApp.' : 'New link sent on email.');
+    return;
+  }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
     state.modalMode = el.id === 'btn-resend-top' ? 'reset' : 'resend';
     state.resendOpen = true; render();
