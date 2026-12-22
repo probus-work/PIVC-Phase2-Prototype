@@ -725,3 +725,18 @@ details.sec .secbody { padding:0 2px 12px; }
 .col-head .cname { color: #fff; font-size: 10px; line-height: 1.2; white-space: nowrap; }
 .col-head .cnt { margin-left: auto; min-width: 18px; height: 18px; border-radius: 20px; background: rgba(255,255,255,.28); color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 800; padding: 0 6px; }
 .col { background: #fbfcff; }
+
+/* dense card, and the board ends at its tallest column */
+.col-body { min-height: 0; flex: 0 0 auto; padding: 7px; gap: 6px; }
+.col { min-height: 0; }
+.tcard { padding: 7px 9px 8px; }
+.tc-ome { margin: 3px 0 6px; }
+.tcard .tcf .k { font-size: 9.5px; line-height: 1.25; margin: 0; }
+.tcard .tcf .v { font-size: 11px; line-height: 1.3; margin: 0 0 2px; }
+.tcard .tcf > div:nth-last-child(-n+2) { margin-bottom: 0; }
+.main { padding-bottom: 18px; }
+.board { align-items: start; padding-bottom: 2px; }
+
+/* white work area like the reference, so a short column does not sit in a grey field */
+.main { background: #fff; }
+.app, .body { background: #fff; }
