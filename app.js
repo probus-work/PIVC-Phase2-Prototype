@@ -156,6 +156,16 @@ function fmtDateTime(iso) {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${fmtDate(date)} ${pad(h12)}:${mm} ${ap}`;
 }
+function fmtWhen(iso) {
+  if (!iso) return '—';
+  const [date, time = '00:00'] = String(iso).split('T');
+  const [y, m, d] = date.split('-');
+  const [hh, mm] = time.split(':');
+  const h = Number(hh);
+  const ap = h >= 12 ? 'pm' : 'am';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${Number(d)} ${MON[Number(m) - 1]} ${y}, ${h12}:${mm} ${ap}`;
+}
 function nowIso() {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -668,6 +678,29 @@ function zoomHTML() {
 }
 
 /* ---------- ticket detail, in the order of the product case page ---------- */
+const CALLER_SCRIPT = 'Confirm that I have read and understood all the terms and condition of this policy. I agree to them. I acknowledge that my eligibility for benefits is limited to those specified in the policy document.';
+
+function whyBanner(t) {
+  const x = extra(t);
+  if (!x.notVerified) return '';
+  const why = [...t.remarks].reverse().find((m) => /Not Verified|Rejected/i.test(m.tag || '') || /Not Verified|Rejected/i.test(m.text || ''));
+  const text = why ? String(why.text).replace(/^Marked [^.]*\.\s*Reason:\s*/i, '') : 'No reason recorded on the case.';
+  return `<div class="whybanner">
+    <div class="whyhead"><span class="whyflag">Not verified</span> Why this case was marked ${esc(t.pivcStatus)}</div>
+    <div class="whytext">${esc(text)}</div>
+    <div class="whymeta">${esc(why ? why.by : '—')}${why ? ' · ' + esc(fmtWhen(why.at)) : ''}${why ? ' · ' + esc(why.tag || '') : ''}</div>
+  </div>`;
+}
+
+function scriptCard() {
+  return `<div class="card scriptcard"><div class="card-body">
+    <div class="sect blockhead">What the caller reads to the customer <span class="tiny muted">sample wording, replaced later</span></div>
+    <div class="scriptline"><span class="scnum">1</span><p>${esc(CALLER_SCRIPT)}</p></div>
+    <div class="scriptcue">Pharithi bolo <span class="muted">(say it again)</span></div>
+    <div class="scriptline"><span class="scnum">2</span><p>${esc(CALLER_SCRIPT)}</p></div>
+  </div></div>`;
+}
+
 function detailHTML(t) {
   const r = role();
   const rights = r.rights;
@@ -803,8 +836,11 @@ function detailHTML(t) {
       </div></div>`
     : '';
 
+  const showScript = r.key !== 'partner';
   return `<div class="dwrap">
+    ${whyBanner(t)}
     ${header}
+    ${showScript ? scriptCard() : ''}
     ${said}
     <div class="vcards">
       ${proposal}
@@ -830,29 +866,69 @@ function auditRows(t, x) {
 }
 
 /* ---------- resend modal ---------- */
+function timelineEntries(t, x) {
+  const out = [];
+  const link = t.link || (x.link || '');
+  out.push({ at: t.linkSentAt, tone: 'mail', title: 'PIVC link sent - mail', tag: 'Automatic',
+    lines: [{ v: x.email }, { v: 'Verification link sent to the customer:' }, { link }] });
+  out.push({ at: t.linkSentAt, tone: 'wa', title: 'PIVC link sent - WhatsApp', tag: 'Automatic',
+    lines: [{ v: x.mob }, { v: 'New link:' }, { link }] });
+  out.push({ at: t.linkSentAt, tone: 'auto', title: 'Assigned to ' + t.verifier, tag: 'Auto (round-robin)', lines: [] });
+  t.resends.forEach((z) => out.push({
+    at: z.at,
+    title: 'Link resent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : 'mail'),
+    tag: 'Manual', tone: 'manual',
+    lines: [{ v: 'By ' + z.by + ' (' + z.role + ')' }, { v: 'Reason: ' + (z.reason || 'not recorded') }],
+  }));
+  (t.updates || []).forEach((u) => out.push({
+    at: u.at, title: 'Details updated from the customer', tag: 'Automatic', lines: [{ v: u.text }],
+  }));
+  t.remarks.forEach((m) => {
+    if (m.kind === 'resend') return;
+    if (m.role === 'system' && /Link sent/i.test(m.tag || '')) return;
+    out.push({
+      at: m.at,
+      title: m.tag || 'Remark',
+      tag: m.role === 'system' ? 'Automatic' : 'Manual',
+      lines: [{ v: (m.role === 'caller' ? 'Verifier' : m.by) + (m.text ? '' : '') }, { v: m.text }].filter((l) => l.v),
+    });
+  });
+  out.push({ at: t.entryDate, title: 'Case created from the offline MIS', tag: 'Automatic',
+    lines: [{ v: 'Source: the offline MIS upload' }] });
+  return out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+}
+
 function sheetHTML() {
   if (!state.tl) return '';
   const t = ticketById(state.id);
   if (!t) return '';
   const x = extra(t);
-  const rows = auditRows(t, x);
-  return `<div class="sheetwrap" id="sheetwrap">
-    <aside class="sheet" role="dialog" aria-label="Timeline">
-      <div class="sheet-head">
+  const rows = timelineEntries(t, x);
+  return `<aside class="tlpanel" aria-label="Timeline">
+      <div class="tlpanel-head">
         <div>
-          <div class="sheet-title">Timeline</div>
-          <div class="tiny muted">${esc(t.customer)} · ${esc(tno(t))}</div>
+          <div class="tlpanel-title">Timeline</div>
+          <div class="tlpanel-sub">${esc(x.ome)} &middot; what the team did, newest first</div>
         </div>
         <span class="spacer"></span>
-        <button class="icon-btn" id="sheet-x" title="Close">✕</button>
+        <button class="btn ghost tlhide" id="sheet-x" title="Hide the timeline">Hide &#10005;</button>
       </div>
-      <div class="sheet-body">
+      <div class="tlthread">
         ${rows.length
-          ? rows.map((a) => `<div class="tlrow"><span class="mono">${esc(fmtDateTime(a.when))}</span><span class="who">${esc(a.who)}</span><span>${esc(a.what)}</span></div>`).join('')
+          ? rows.map((a) => `<div class="tlentry">
+              <span class="tldot tone-${esc(a.tone || 'manual')}"></span>
+              <div class="tlwhen">${esc(fmtWhen(a.at))}</div>
+              <div class="tlwhat">${esc(a.title)}</div>
+              ${a.lines && a.lines.length
+                ? `<div class="tlbox">${a.lines.map((l) => l.link
+                    ? `<a class="tllink" href="#" data-inert="Open the verification link">${esc(l.link)}</a>`
+                    : `<div>${esc(l.v)}</div>`).join('')}</div>`
+                : ''}
+              <div class="tltag">${esc(a.tag)}</div>
+            </div>`).join('')
           : '<div class="empty">Nothing on the timeline yet.</div>'}
       </div>
-    </aside>
-  </div>`;
+    </aside>`;
 }
 
 function modalHTML() {
@@ -908,9 +984,9 @@ function render() {
                ${state.layout === 'list' ? listHTML() : boardHTML()}`
         }
       </main>
+      ${detail ? sheetHTML() : ''}
     </div>
     ${modalHTML()}
-    ${sheetHTML()}
     ${zoomHTML()}`;
 
   const sw = document.getElementById('roleswitch');
@@ -947,7 +1023,7 @@ document.addEventListener('click', (e) => {
     const d = document.getElementById('ms-dates');
     if (d) d.open = false;
   }
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#overlay,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
