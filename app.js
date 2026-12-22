@@ -692,6 +692,25 @@ function whyBanner(t) {
   </div>`;
 }
 
+function linkSentBlock(t) {
+  const rows = [{ at: t.linkSentAt, email: true, wa: true }];
+  t.resends.forEach((z) => rows.push({ at: z.at, email: true, wa: z.channel === 'Email + WhatsApp' }));
+  rows.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  const col = (title, cls, key) => {
+    const list = rows.filter((r) => r[key]);
+    return `<div class="lscol">
+      <div class="lshead ${cls}">${title}</div>
+      ${list.length
+        ? list.map((r) => `<div class="lsrow"><span>${esc(fmtWhen(r.at))}</span><span class="lspill">Sent</span></div>`).join('')
+        : '<div class="lsempty">Nothing sent yet</div>'}
+    </div>`;
+  };
+  return `<div class="card lscard"><div class="card-body">
+    <div class="sect blockhead">Link sent <span class="muted">· newest first</span></div>
+    <div class="lsgrid">${col('Email', 'email', 'email')}${col('WhatsApp', 'wa', 'wa')}</div>
+  </div></div>`;
+}
+
 function scriptCard() {
   return `<div class="card scriptcard"><div class="card-body">
     <div class="sect blockhead">What the caller reads to the customer <span class="tiny muted">sample wording, replaced later</span></div>
@@ -840,6 +859,7 @@ function detailHTML(t) {
   return `<div class="dwrap">
     ${whyBanner(t)}
     ${header}
+    ${linkSentBlock(t)}
     ${showScript ? scriptCard() : ''}
     ${said}
     <div class="vcards">
