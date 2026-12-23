@@ -810,24 +810,10 @@ function detailHTML(t) {
 
   const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
   const against = x.notVerified ? 'Question 4, expected yes, customer said no.' : '';
-  const qs = r.key === 'partner'
-    ? (against
-        ? `<div class="card"><div class="card-body"><div class="sect blockhead">Answer against expectation</div>
-             <div class="oneline">${esc(against)}</div></div></div>`
-        : '')
-    : `<div class="card">
-        <div class="card-body">
-          <details class="qdet">
-            <summary><span class="sect blockhead inline">Mandatory questions</span>
-              <span class="tiny muted">6 questions${against ? ' · ' + esc(against) : ' · all as expected'}</span>
-              <span class="spacer"></span><span class="linkish">Show</span></summary>
-            <table class="tbl mt8">
-              <thead><tr><th style="width:38px">#</th><th>Question</th><th style="width:90px">Expected</th><th style="width:110px">Answer</th></tr></thead>
-              <tbody>${Q6.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>YES</td><td>${i === 3 && x.notVerified ? '<span class="pill red">No</span>' : ans === 'Yes' ? '<span class="pill green">Yes</span>' : ans === 'No' ? 'Yes' : '<span class="mut">Pending</span>'}</td></tr>`).join('')}</tbody>
-            </table>
-          </details>
-        </div>
-      </div>`;
+  const qs = r.key === 'partner' && against
+    ? `<div class="card"><div class="card-body"><div class="sect blockhead">Answer against expectation</div>
+         <div class="oneline">${esc(against)}</div></div></div>`
+    : '';
 
   /* partner: no media at all, one spoken line instead */
   const said = r.key === 'partner' && x.notVerified
