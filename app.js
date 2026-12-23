@@ -455,7 +455,7 @@ function cardActions(t) {
 
 function cardFooter(t) {
   if (role().key !== 'rm') return '';
-  return `<div class="tc-foot"><button class="tlink" data-resend="${esc(t.id)}" title="Send the link again (reason required)">Resend link</button></div>`;
+  return `<div class="tc-foot"><button class="tlink" data-open="${esc(t.id)}">Open</button><button class="tlink" data-resend="${esc(t.id)}" title="Send the link again (reason required)">Resend link</button></div>`;
 }
 
 function cardHTML(t) {
@@ -738,15 +738,6 @@ function detailHTML(t) {
       <div style="min-width:0">
         <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
         <div class="dhname">${esc(t.customer.toUpperCase())} ${pill(t.pivcStatus)}</div>
-        <div class="dhmeta">
-          <span>OME <b class="mono">${esc(x.ome)}</b></span><span class="sep">·</span>
-          <span>Policy No. <b class="mono">${esc(t.policyNo)}</b></span><span class="sep">·</span>
-          <span>Application No. <b class="mono">${esc(t.appNo)}</b></span><span class="sep">·</span>
-          <span>${esc(t.product)}</span><span class="sep">·</span>
-          <span>${esc(t.company)}</span><span class="sep">·</span>
-          <span>Partner <b>${esc(t.partner)}</b></span><span class="sep">·</span>
-          <span>RM <b>${esc(t.rm)}</b></span>
-        </div>
       </div>
       <div class="dhact">
         <button class="btn ghost small" id="btn-tl">Timeline</button>
@@ -961,11 +952,6 @@ function modalHTML() {
       <div class="modal-head">
         <div>
           <div class="modal-title">${reset ? 'Reset and send a new link' : 'Send the verification link again'}</div>
-          <div class="modal-sub">${esc(t.customer)} · ${esc(t.policyNo)}. ${
-            reset
-              ? 'The link that is out now stops working. A new link is created and sent on the channels you tick.'
-              : 'The same link goes to the customer again on the channels you tick.'
-          } The reason you type here is saved in the link history and the remark log.</div>
         </div>
         <span class="spacer"></span>
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
@@ -973,7 +959,7 @@ function modalHTML() {
       <div class="modal-body">
         <div class="chanlab">Send on</div>
         <div class="chans">
-          <label class="chan"><input type="checkbox" data-ch="email" ${state.ch.email ? 'checked' : ''}><span class="cn">Email</span><span class="cv mono">${esc(x.email)}</span></label>
+          <div class="chan fixed"><input type="checkbox" checked disabled><span class="cn">Email</span><span class="cv mono">${esc(x.email)}</span><span class="cnote">always sends</span></div>
           <label class="chan"><input type="checkbox" data-ch="wa" ${state.ch.wa ? 'checked' : ''}><span class="cn">WhatsApp</span><span class="cv mono">${esc(x.mob)}</span></label>
         </div>
         <label for="resend-reason">Reason (required)</label>
@@ -1105,7 +1091,7 @@ document.addEventListener('click', (e) => {
     const k = el.dataset.ch;
     const box = document.getElementById('resend-reason');
     state.reasonDraft = box ? box.value : state.reasonDraft;
-    state.ch = Object.assign({ email: false, wa: false }, state.ch, { [k]: !state.ch[k] });
+    state.ch = { email: true, wa: k === 'wa' ? !state.ch.wa : state.ch.wa };
     render();
     const b2 = document.getElementById('resend-reason'); if (b2) b2.focus();
     return;
@@ -1138,10 +1124,9 @@ document.addEventListener('click', (e) => {
     const box = document.getElementById('resend-reason');
     const text = box.value.trim();
     const err = document.getElementById('resend-err');
-    const on = state.ch || { email: true, wa: true };
-    if (!on.email && !on.wa) { err.textContent = 'Tick Email or WhatsApp before sending.'; return; }
+    const on = state.ch || { email: true, wa: false };
     if (text.length < 8) { err.textContent = 'Write the reason before sending (at least a few words).'; box.focus(); return; }
-    const channel = on.email && on.wa ? 'Email + WhatsApp' : on.wa ? 'WhatsApp' : 'Email';
+    const channel = on.wa ? 'Email + WhatsApp' : 'Email';
     const t = ticketById(state.id);
     const at = nowIso();
     const reset = state.modalMode === 'reset';
