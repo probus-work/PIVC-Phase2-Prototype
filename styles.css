@@ -825,3 +825,10 @@ details.sec .secbody { padding:0 2px 12px; }
 .chan.fixed { background: #f8f9fd; cursor: default; }
 .chan.fixed input { opacity: .65; }
 .chan .cnote { margin-left: auto; font-size: 9.5px; color: #8a93a8; }
+
+/* detail cards fill their row so the case ends in a clean block, no ragged gap */
+.vcards { align-items: stretch; }
+.vcards .vcard { height: 100%; }
+.vcards { align-items: start; }
+.vcards .vcard { height: auto; }
+.vcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }

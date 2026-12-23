@@ -831,10 +831,8 @@ function detailHTML(t) {
     ${showScript ? scriptCard() : ''}
     ${said}
     <div class="vcards">
-      ${proposal}
-      ${la}
-      ${nominee}
-      ${policy}
+      <div class="vcol">${proposal}${nominee}</div>
+      <div class="vcol">${la}${policy}</div>
     </div>
     ${qs}
   </div>`;
