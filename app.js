@@ -838,16 +838,6 @@ function detailHTML(t) {
         </div>
       </div>`;
 
-  /* checks: RM and SPOK only, three compact lines */
-  const checks = r.key === 'partner' ? '' : `<div class="card">
-    <div class="card-body">
-      <div class="sect blockhead">Checks</div>
-      <div class="chkline"><span class="ck">IP check</span><span class="cv">${x.verified ? 'Matched' : 'Not matched yet'}</span></div>
-      <div class="chkline"><span class="ck">VY check</span><span class="cv">${x.verified ? 'Video recorded · 0:12' : 'Not recorded yet'}</span></div>
-      <div class="chkline"><span class="ck">System locks</span><span class="cv">${x.verified ? 'No lock open' : x.notVerified ? '1 lock open' : '2 locks open'}</span></div>
-    </div>
-  </div>`;
-
   /* partner: no media at all, one spoken line instead */
   const said = r.key === 'partner' && x.notVerified
     ? `<div class="card"><div class="card-body">
@@ -869,7 +859,6 @@ function detailHTML(t) {
       ${nominee}
       ${policy}
     </div>
-    ${checks}
     ${qs}
   </div>`;
 }
