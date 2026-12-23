@@ -832,3 +832,23 @@ details.sec .secbody { padding:0 2px 12px; }
 .vcards { align-items: start; }
 .vcards .vcard { height: auto; }
 .vcol { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* ---- what the customer said, and why the case ended the way it did ---- */
+.tran { display:flex; flex-direction:column; }
+.trrow { display:flex; gap:9px; padding:6px 2px; border-top:1px solid var(--line-soft,#eaeff6); }
+.trrow:first-child { border-top:0; }
+.trrow.bad { background:#fdf4f3; }
+.trn { flex:0 0 15px; font-size:10.5px; font-weight:800; color:#8a94a6; padding-top:1px; }
+.trbody { min-width:0; }
+.trq { font-size:11.5px; color:#6b7a90; line-height:1.35; }
+.tra { display:flex; align-items:baseline; gap:6px; margin-top:2px; }
+.trwho { flex:0 0 auto; font-size:9px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#0090a8; }
+.trsay { font-size:12px; color:#1b2559; line-height:1.35; }
+.trflag { margin-left:auto; flex:0 0 auto; font-size:9px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:#991b1b; background:#fde8e6; border-radius:3px; padding:1px 6px; }
+.trfoot { font-size:10px; color:#94a3b8; margin-top:7px; }
+.outcard { border-left:4px solid #e0483d; }
+.outcard.ok { border-left-color:#16a34a; }
+.outcard.wait { border-left-color:#d9a300; }
+.outlead { font-size:12.5px; font-weight:700; color:#1b2559; line-height:1.4; }
+.outtext { font-size:12px; color:#3a2530; margin-top:4px; line-height:1.45; }
+.outnext { font-size:11.5px; color:#475569; margin-top:5px; line-height:1.4; }
+.outmeta { font-size:10px; color:#94a3b8; margin-top:5px; }

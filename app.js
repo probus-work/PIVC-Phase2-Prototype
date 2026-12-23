@@ -515,6 +515,17 @@ const Q6 = [
   'Is it correct that you have not been instructed by anyone to withhold any benefit or offer from us during this verification call?',
   'Have you received the policy document?',
 ];
+/* what the customer said, per question. sample wording, replaced later */
+const SAID6 = [
+  'Yes sir, I have read the terms and conditions and I agree to them.',
+  'Yes, this is a new policy. I do not have any other policy with this one.',
+  'Yes, I understand I will get only the benefits written in the policy document.',
+  'No sir, nobody offered me anything extra like a card or cashback.',
+  'No sir, nobody told me to hide anything from you.',
+  'Yes sir, I have received the policy document on my email.',
+];
+const SAID6_BAD = 'No sir, the agent told me I will also get a cashless card with this policy.';
+
 const EXTRA = new Map();
 
 function idxOf(t) {
@@ -722,6 +733,68 @@ function scriptCard() {
   </div></div>`;
 }
 
+function transcriptCard(t, x) {
+  const bad = x.notVerified ? 3 : -1;
+  return `<div class="card"><div class="card-body">
+    <div class="sect blockhead">What the customer said <span class="tiny muted">sample transcript of the check, replaced later</span></div>
+    <div class="tran">${Q6.map((q, i) => {
+      const said = i === bad ? SAID6_BAD : SAID6[i];
+      const isBad = i === bad;
+      return `<div class="trrow${isBad ? ' bad' : ''}">
+        <span class="trn">${i + 1}</span>
+        <div class="trbody">
+          <div class="trq">${esc(q)}</div>
+          <div class="tra">
+            <span class="trwho">Customer</span>
+            <span class="trsay">&ldquo;${esc(said)}&rdquo;</span>
+            ${isBad ? '<span class="trflag">Against expectation</span>' : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('')}</div>
+    <div class="trfoot">Read from the call recording of ${esc(fmtDateTime(t.linkSentAt))}. The verifier is not named on the call log.</div>
+  </div></div>`;
+}
+
+function reasonCard(t, x) {
+  const st = t.pivcStatus || '';
+  const k = x.notVerified ? 'notverified' : /Reject/i.test(st) ? 'rejected' : x.verified ? 'verified' : 'pending';
+  const why = [...t.remarks].reverse().find((m) => /Not Verified|Rejected/i.test(m.tag || '') || /Not Verified|Rejected/i.test(m.text || ''));
+  const reason = why
+    ? String(why.text)
+        .replace(/^Marked [^.]*\.\s*Reason:\s*/i, '')
+        .replace(/^Marked [^.]*\.\s*/i, '')
+        .replace(/^([a-z])/, (c) => c.toUpperCase())
+    : '';
+  const title = {
+    notverified: 'Why this case was not verified',
+    rejected: 'Why this case was rejected',
+    verified: 'Why this case was verified',
+    pending: 'Why this case is not verified yet',
+  }[k];
+  const lead = {
+    notverified: 'The auditor did not verify this case, so the policy cannot move ahead on this call.',
+    rejected: 'The case was rejected after the check.',
+    verified: 'The auditor verified this case. Every answer on the call came back as expected and nothing was flagged.',
+    pending: 'The check is not done on this case yet, so there is nothing to verify.',
+  }[k];
+  const next = {
+    notverified: 'Next: the case goes back to the RM and the partner. Nothing is issued until the correction is in and the call is done again.',
+    rejected: 'Next: the case is closed. The partner has to raise a fresh proposal for the customer.',
+    verified: 'Next: nothing is pending on the call. The case moves ahead for policy issuance.',
+    pending: 'Next: the link is resent and the call is retried.',
+  }[k];
+  return `<div class="card outcard ${k === 'verified' ? 'ok' : k === 'pending' ? 'wait' : 'bad'}">
+    <div class="card-body">
+      <div class="sect blockhead">${title} <span class="tiny muted">sample wording, replaced later</span></div>
+      <div class="outlead">${esc(lead)}</div>
+      ${reason ? `<div class="outtext">${esc(reason)}</div>` : ''}
+      <div class="outnext">${esc(next)}</div>
+      <div class="outmeta">${why ? esc(why.role === 'caller' ? 'Verifier' : why.by) + ' &middot; ' + esc(fmtDateTime(why.at)) + ' &middot; ' + esc(why.tag || '') : esc(st)}</div>
+    </div>
+  </div>`;
+}
+
 function detailHTML(t) {
   const r = role();
   const rights = r.rights;
@@ -825,11 +898,11 @@ function detailHTML(t) {
 
   const showScript = r.key !== 'partner';
   return `<div class="dwrap">
-    ${whyBanner(t)}
     ${header}
     ${linkSentBlock(t)}
     ${showScript ? scriptCard() : ''}
-    ${said}
+    ${showScript ? transcriptCard(t, x) : said}
+    ${reasonCard(t, x)}
     <div class="vcards">
       <div class="vcol">${proposal}${nominee}</div>
       <div class="vcol">${la}${policy}</div>
