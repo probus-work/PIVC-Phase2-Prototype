@@ -813,3 +813,9 @@ details.sec .secbody { padding:0 2px 12px; }
 .chan .cn { font-size: 11.5px; font-weight: 700; color: #1b2559; min-width: 66px; }
 .chan .cv { font-size: 11px; color: #4a5470; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chan .cv { text-transform: none; letter-spacing: 0; }
+
+/* with the timeline open the case is narrower: stack the label above the value instead of breaking words */
+.body.with-tl .vcard .vgrid.cols2 .vr { flex-wrap: wrap; }
+.body.with-tl .vcard .vgrid.cols2 .vk { flex: 0 0 100%; }
+.body.with-tl .vcard .vgrid.cols2 .vv { word-break: normal; overflow-wrap: break-word; }
+.vcard .vv { word-break: normal; overflow-wrap: break-word; }

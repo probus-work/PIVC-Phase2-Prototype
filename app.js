@@ -995,7 +995,7 @@ function render() {
   const detail = state.view === 'detail' ? ticketById(state.id) : null;
   app.innerHTML = `
     ${topbarHTML()}
-    <div class="body">
+    <div class="body${detail && state.tl ? ' with-tl' : ''}">
       ${railHTML()}
       <main class="main">
         ${
