@@ -33,7 +33,7 @@ const ROLES = {
 };
 
 const ROLE_ORDER = ['rm', 'spok', 'region', 'partner', 'compliance'];
-const STORE_KEY = 'pivc-phase2-demo-v5';
+const STORE_KEY = 'pivc-phase2-demo-v6';
 
 /* Board columns and count strip: the PIVC status buckets, in the order the PIVC
    dashboard shows them. */
