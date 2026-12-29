@@ -479,24 +479,6 @@ function cardHTML(t) {
 }
 
 /* ---------- tickets list: one row per case, only what decides the next step ---------- */
-const NEXT_STEP = {
-  'In Progress': 'Call the customer',
-  'Under Review': 'RM to comment',
-  'System Verified': 'Awaiting auditor',
-  'Auditor Verified': 'Issue the policy',
-  'Auditor Not Verified': 'Fix and re-call',
-  'Non Contactable': 'Resend the link',
-};
-
-function ageDays(t) {
-  const d = String(t.entryDate || '').slice(0, 10);
-  if (!d) return '\u2014';
-  const then = new Date(d + 'T00:00:00');
-  if (isNaN(then)) return '\u2014';
-  const days = Math.floor((Date.now() - then.getTime()) / 86400000);
-  return days >= 0 ? days + 'd' : '\u2014';
-}
-
 function listRow(t) {
   const x = extra(t);
   const r = role();
@@ -518,13 +500,12 @@ function listRow(t) {
       <div class="lvs">${esc(t.company)}</div>
     </td>
     <td>
-      <div class="lvt">${esc(t.partner)}</div>
-      <div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>
+      ${r.key === 'partner'
+        ? `<div class="lvt">${esc(t.region)}</div><div class="lvs">${esc(t.division)}</div>`
+        : `<div class="lvt">${esc(t.partner)}</div><div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>`}
     </td>
     <td><div class="lvt">${esc(t.rm)}</div><div class="lvs">RM</div></td>
     <td>${pill(t.pivcStatus)}</td>
-    <td class="lvage">${esc(ageDays(t))}</td>
-    <td><div class="lvnext">${esc(NEXT_STEP[t.pivcStatus] || '\u2014')}</div></td>
     <td class="lvact">${acts}</td>
   </tr>`;
 }
@@ -536,14 +517,12 @@ function listHTML() {
     <table class="lvtbl">
       <thead>
         <tr>
-          <th style="width:116px">Ticket / policy</th>
-          <th style="width:118px">Customer</th>
-          <th style="width:140px">Product / company</th>
-          <th style="width:158px">POSP / region</th>
-          <th style="width:96px">Owner</th>
-          <th style="width:138px">Status</th>
-          <th style="width:46px">Age</th>
-          <th style="width:132px">Next step</th>
+          <th style="width:132px">Ticket / policy</th>
+          <th style="width:150px">Customer</th>
+          <th style="width:180px">Product / company</th>
+          <th style="width:${role().key === 'partner' ? '150px' : '215px'}">${role().key === 'partner' ? 'Region' : 'POSP / region'}</th>
+          <th style="width:120px">Owner</th>
+          <th style="width:155px">Status</th>
           <th style="width:104px"></th>
         </tr>
       </thead>
