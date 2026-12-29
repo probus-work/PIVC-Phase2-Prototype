@@ -33,7 +33,7 @@ const ROLES = {
 };
 
 const ROLE_ORDER = ['rm', 'spok', 'region', 'partner', 'compliance'];
-const STORE_KEY = 'pivc-phase2-demo-v6';
+const STORE_KEY = 'pivc-phase2-demo-v7';
 
 /* Board columns and count strip: the PIVC status buckets, in the order the PIVC
    dashboard shows them. */
@@ -51,54 +51,24 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 const BLANK_FILTERS = {
   company: 'all', region: 'all', branch: 'all',
   statusType: 'all', posp: 'all',
-  dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
+  dates: ['issue'], from: '', to: '', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
   { key: 'issue', label: 'Issue date' },
-  { key: 'lock', label: 'Lock date' },
-  { key: 'login', label: 'Login date' },
-  { key: 'payout', label: 'Payout' },
+  { key: 'log', label: 'Log date' },
+  { key: 'entry', label: 'Entry date' },
 ];
 function addDays(iso, n) {
   const d = new Date(iso + 'T00:00:00');
   d.setDate(d.getDate() + n);
   return d.toISOString().slice(0, 10);
 }
-/* A case is payment eligible 40 days after the sale: 30 days FLC plus 10 days courier. */
-function payoutDate(t) {
-  const sale = String(t.entryDate || '').slice(0, 10);
-  return sale ? addDays(sale, 40) : '';
-}
-/* Payout cycles: 1st to 15th is paid on the 10th of the next month, 16th to month end on the 25th. */
-function cycleOf(iso) {
-  if (!iso) return null;
-  const [y, m, d] = iso.split('-').map(Number);
-  const firstHalf = d <= 15;
-  const start = `${y}-${pad(m)}-${firstHalf ? '01' : '16'}`;
-  const end = firstHalf ? `${y}-${pad(m)}-15` : new Date(y, m, 0).toISOString().slice(0, 10);
-  const payM = m === 12 ? 1 : m + 1;
-  const payY = m === 12 ? y + 1 : y;
-  const payDay = firstHalf ? 10 : 25;
-  return {
-    key: start,
-    start,
-    end,
-    label: `${firstHalf ? '1-15' : '16-end'} ${MON[m - 1]} ${y} · paid ${payDay} ${MON[payM - 1]} ${payY}`,
-  };
-}
-function cyclesIn(rows) {
-  const seen = new Map();
-  rows.forEach((t) => {
-    const c = cycleOf(payoutDate(t));
-    if (c && !seen.has(c.key)) seen.set(c.key, c);
-  });
-  return [...seen.values()].sort((a, b) => (a.start < b.start ? 1 : -1));
-}
 function dateOf(t, key) {
-  if (key === 'issue') return String(t.lockDate || '').slice(0, 10);
-  if (key === 'lock') return String(t.entryDate || '').slice(0, 10);
-  if (key === 'payout') return payoutDate(t);
-  return String(t.linkSentAt || '').slice(0, 10);
+  const x = extra(t);
+  if (key === 'issue') return String(x.issueDate || '').slice(0, 10);
+  if (key === 'log') return String(x.logDate || '').slice(0, 10);
+  if (key === 'entry') return String(t.entryDate || '').slice(0, 10);
+  return '';
 }
 
 const state = {
@@ -118,6 +88,9 @@ const state = {
 };
 
 let tickets = load();
+/* older builds offered Lock date, Login date and Payout; keep only the three fields that exist now */
+state.f.dates = (state.f.dates || []).filter((k) => DATE_FIELDS.some((d) => d.key === k));
+if (!state.f.dates.length) state.f.dates = ['issue'];
 
 function load() {
   try {
@@ -209,11 +182,6 @@ function filterMatch(t) {
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
   if (f.posp !== 'all' && t.partner !== f.posp) return false;
-  if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
-    const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
-    const d = payoutDate(t);
-    if (!c || !d || d < c.start || d > c.end) return false;
-  }
   if (f.from || f.to) {
     const keys = (f.dates && f.dates.length) ? f.dates : ['issue'];
     const hit = keys.some((k) => {
@@ -384,12 +352,6 @@ function dateBarHTML() {
       <summary title="${esc(field)}">${esc(field)}<span class="caret">${ICON.caret}</span></summary>
       <div class="msmenu dmenu">
         ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
-        ${(f.dates || []).includes('payout')
-          ? `<select class="dbdate" id="f-cycle" title="Payout cycle">
-              <option value="all" ${f.cycle === 'all' ? 'selected' : ''}>All cycles</option>
-              ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
-            </select>`
-          : ''}
       </div>
     </details>
     <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
@@ -666,9 +628,9 @@ function extra(t) {
     ppt: [5, 7, 10, 13][n % 4] + ' years',
     pptMode: '—',
     rider: RIDER[n % RIDER.length],
-    logDate: t.entryDate,
+    logDate: t.lockDate,
     startDate: n % 3 === 0 ? '—' : t.entryDate,
-    issueDate: t.entryDate,
+    issueDate: addDays(t.lockDate || t.entryDate, 2),
     sumAssured: inr([500000, 1000000, 2500000, 5000000, 7500000][n % 5]),
     netPremium: inr([12000, 24000, 36000, 48000, 60000][n % 5]),
     grossPremium: inr([12500, 24500, 36500, 48500, 60500][n % 5]),
