@@ -873,3 +873,11 @@ details.sec .secbody { padding:0 2px 12px; }
 .lvtbl .pill { font-size:9.5px; white-space:nowrap; }
 .lvtbl td:first-child, .lvtbl th:first-child { padding-left:12px; }
 .lvnext { white-space:nowrap; }
+/* ---- the link dialog: one button, the choice inside ---- */
+.modes { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+.mode { display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line,#dde4ee); border-radius:7px; padding:7px 10px; cursor:pointer; }
+.mode.on { border-color:#9db0e8; background:#f4f7ff; }
+.mode input { margin:2px 0 0; }
+.mode b { display:block; font-size:12px; color:#1b2559; }
+.mode em { display:block; font-style:normal; font-size:10.5px; color:#6b7a90; margin-top:1px; }
+.modal-body label.mode { text-transform:none; letter-spacing:0; font-size:12px; font-weight:400; color:#1b2559; }

@@ -502,7 +502,7 @@ function listRow(t) {
   const r = role();
   const acts = r.key === 'compliance'
     ? `<button class="lva" data-dl="${esc(t.id)}">Download</button>`
-    : `${r.rights.resend ? `<button class="lva" data-resend="${esc(t.id)}">Resend</button>` : ''}
+    : `${r.rights.resend ? `<button class="lva" data-resend="${esc(t.id)}">Link</button>` : ''}
        <button class="lva" data-open="${esc(t.id)}">Open</button>`;
   return `<tr class="lvrow" data-open="${esc(t.id)}">
     <td>
@@ -847,8 +847,7 @@ function detailHTML(t) {
       </div>
       <div class="dhact">
         <span class="dhstatus">${pill(t.pivcStatus)}</span>
-        ${rights.resend ? `<button class="btn small primary" id="btn-resend">${ICON.send} Resend link</button>
-        <button class="btn small dark" id="btn-resend-top">${ICON.send} Reset &amp; send new link</button>` : ''}
+        ${rights.resend ? `<button class="btn small primary" id="btn-resend">${ICON.send} Link</button>` : ''}
         <button class="btn ghost small" id="btn-tl">Timeline</button>
         ${canDl ? `<button class="btn ghost small" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
@@ -1035,12 +1034,23 @@ function modalHTML() {
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-head">
         <div>
-          <div class="modal-title">${reset ? 'Reset and send a new link' : 'Send the verification link again'}</div>
+          <div class="modal-title">Send the link</div>
         </div>
         <span class="spacer"></span>
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
       </div>
       <div class="modal-body">
+        <div class="chanlab">What to send</div>
+        <div class="modes">
+          <label class="mode${reset ? '' : ' on'}">
+            <input type="radio" name="linkmode" data-mode="resend" ${reset ? '' : 'checked'}>
+            <span><b>Resend the existing link</b><em>The same link goes to the customer again.</em></span>
+          </label>
+          <label class="mode${reset ? ' on' : ''}">
+            <input type="radio" name="linkmode" data-mode="reset" ${reset ? 'checked' : ''}>
+            <span><b>Reset and send a new link</b><em>The old link stops working. A new one is created and sent.</em></span>
+          </label>
+        </div>
         <div class="chanlab">Send on</div>
         <div class="chans">
           <div class="chan fixed"><input type="checkbox" checked disabled><span class="cn">Email</span><span class="cv mono">${esc(x.email)}</span><span class="cnote">always sends</span></div>
@@ -1231,6 +1241,16 @@ document.addEventListener('click', (e) => {
     toast(`${reset ? 'New link created and sent' : 'Link sent'} on ${channel}. The reason is saved in the link history.`);
     return;
   }
+});
+
+/* the link dialog's mode choice */
+document.addEventListener('change', (e) => {
+  if (!e.target.dataset || !e.target.dataset.mode) return;
+  const box = document.getElementById('resend-reason');
+  if (box) state.reasonDraft = box.value;
+  state.modalMode = e.target.dataset.mode;
+  render();
+  const b = document.getElementById('resend-reason'); if (b) b.focus();
 });
 
 /* filter inputs */
