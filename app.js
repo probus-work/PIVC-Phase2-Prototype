@@ -364,31 +364,36 @@ function opts(list, cur, allLabel) {
   return head + list.map((o) => `<option value="${esc(o)}" ${o === cur ? 'selected' : ''}>${esc(o)}</option>`).join('');
 }
 
+function shortDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).split('-');
+  return d && m ? `${d}/${m}/${String(y).slice(2)}` : iso;
+}
+
 function dateBarHTML() {
   const f = state.f;
   const chosen = (f.dates || []).map((k) => (DATE_FIELDS.find((d) => d.key === k) || {}).label).filter(Boolean);
-  const label = chosen.length ? chosen.join(', ') : 'Pick dates';
-  return `<div class="frow1">
-    <div class="dbgroup">
-      <span class="dblabel">Date</span>
-      <details class="ms" ${state.msOpen ? 'open' : ''} id="ms-dates">
-        <summary>${esc(label)}<span class="caret">${ICON.caret}</span></summary>
-        <div class="msmenu">
-          ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
+  const field = chosen.length ? chosen.join(', ') : 'Issue date';
+  const range = f.from || f.to ? `${f.from ? shortDate(f.from) : 'any'} \u2013 ${f.to ? shortDate(f.to) : 'any'}` : '';
+  const label = range ? `${field} \u00b7 ${range}` : field;
+  return `<div class="dcompact">
+    <details class="ms" ${state.msOpen ? 'open' : ''} id="ms-dates">
+      <summary title="${esc(label)}">${esc(label)}<span class="caret">${ICON.caret}</span></summary>
+      <div class="msmenu dmenu">
+        ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
+        ${(f.dates || []).includes('payout')
+          ? `<select class="dbdate" id="f-cycle" title="Payout cycle">
+              <option value="all" ${f.cycle === 'all' ? 'selected' : ''}>All cycles</option>
+              ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+            </select>`
+          : ''}
+        <div class="dmenu-range">
+          <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
+          <span class="dbto">to</span>
+          <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
         </div>
-      </details>
-      ${(f.dates || []).includes('payout')
-        ? `<select class="dbdate" id="f-cycle" title="Payout cycle">
-            <option value="all" ${f.cycle === 'all' ? 'selected' : ''}>All cycles</option>
-            ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
-          </select>`
-        : ''}
-      <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
-      <span class="dbto">to</span>
-      <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
-    </div>
-    <span class="spacer"></span>
-    <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
+      </div>
+    </details>
   </div>`;
 }
 
@@ -402,40 +407,40 @@ function filtersHTML() {
     r.key === 'compliance' || r.branches
       ? `<div class="field w-region"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
       : r.region
-        ? `<div class="field w-region"><label>Region</label><select disabled title="Fixed for this role"><option>${esc(r.region)}</option></select></div>`
+        ? `<div class="field w-region"><label>Region</label><span class="fx" title="Fixed for this role">${esc(r.region)}</span></div>`
         : '';
   const branchField = r.branches
     ? `<div class="field w-branch"><label>Branch</label><select id="f-branch">${opts(branches, f.branch, 'All branches')}</select></div>`
     : r.branch
-      ? `<div class="field w-branch"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
+      ? `<div class="field w-branch"><label>Branch</label><span class="fx" title="Fixed for this role">${esc(r.branch)}</span></div>`
       : '';
   const searchOpts = [
     ['all', 'All'], ['mobile', 'Mobile no.'], ['pan', 'PAN no.'], ['application', 'Application no.'],
     ['policy', 'Policy no.'], ['ome', 'OME number'], ['name', 'Customer name'],
-  ];
+  ].filter(([v]) => r.key !== 'partner' || v !== 'pan');
   const pospField = r.key === 'partner'
     ? ''
     : `<div class="field w-posp"><label>POSP</label><select id="f-posp">${opts(uniq('partner'), f.posp, 'All POSPs')}</select></div>`;
   return `
-  <div class="card fcard">
-    ${dateBarHTML()}
-    <div class="fgrid-sm">
+  <div class="card fcard ftool">
+    <div class="ftoolrow">
+      ${dateBarHTML()}
       <div class="field w-status"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
       ${pospField}
       <div class="field w-company"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
       ${regionField}
       ${branchField}
-      <div class="fbtns"><button class="btn ghost" id="btn-reset">Reset</button></div>
-    </div>
-    <div class="fsearch">
-      <div class="searchbar">
-        <select id="f-searchBy" class="sb-pick" aria-label="Search in">
-          ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
-        </select>
-        <span class="sb-icon">${ICON.search}</span>
-        <input id="f-q" class="sb-input" placeholder="Mobile, PAN, application / policy" value="${esc(f.q)}">
+      <div class="fsearch">
+        <div class="searchbar">
+          <select id="f-searchBy" class="sb-pick" aria-label="Search in">
+            ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+          <span class="sb-icon">${ICON.search}</span>
+          <input id="f-q" class="sb-input" placeholder="Mobile, PAN, application / policy" value="${esc(f.q)}">
+        </div>
+        <button class="btn primary" id="btn-search">Search</button>
       </div>
-      <button class="btn primary" id="btn-search">Search</button>
+      <div class="fbtns"><button class="btn ghost" id="btn-reset">Reset</button></div>
     </div>
   </div>`;
 }
@@ -487,6 +492,19 @@ function listRow(t) {
     ? `<button class="lvpill ghost" data-dl="${esc(t.id)}">Download</button>`
     : `${r.rights.resend ? `<button class="lvpill ghost" data-resend="${esc(t.id)}">Link</button>` : ''}
        <button class="lvpill primary" data-open="${esc(t.id)}">Open Ticket</button>`;
+  if (r.key === 'partner') {
+    return `<tr class="lvrow" data-open="${esc(t.id)}">
+      <td><div class="lvt mono">${esc(t.ticketNo)}</div></td>
+      <td><div class="lvt mono">${esc(t.policyNo)}</div></td>
+      <td><div class="lvt w">${esc(t.customer)}</div></td>
+      <td><div class="lvt mono">${esc(x.mob)}</div></td>
+      <td><div class="lvt w">${esc(t.product)} &middot; ${esc(t.subProduct)}</div></td>
+      <td><div class="lvt w">${esc(t.company)}</div></td>
+      <td><div class="lvt mono">${esc(t.appNo)}</div></td>
+      <td>${pill(t.pivcStatus)}</td>
+      <td class="lvact">${acts}</td>
+    </tr>`;
+  }
   return `<tr class="lvrow" data-open="${esc(t.id)}">
     <td>
       <div class="lvt mono">${esc(t.ticketNo)}</div>
@@ -500,10 +518,10 @@ function listRow(t) {
       <div class="lvt">${esc(t.product)} &middot; ${esc(t.subProduct)}</div>
       <div class="lvs">${esc(t.company)}</div>
     </td>
-    ${r.key === 'partner' ? '' : `<td>
+    <td>
       <div class="lvt">${esc(t.partner)}</div>
       <div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>
-    </td>`}
+    </td>
     <td>${pill(t.pivcStatus)}</td>
     <td class="lvact">${acts}</td>
   </tr>`;
@@ -518,6 +536,26 @@ function listHTML() {
   const ST = partner ? '13%' : '11%';
   const rows = visible().slice().sort((a, b) => (a.entryDate < b.entryDate ? -1 : a.entryDate > b.entryDate ? 1 : 0));
   if (!rows.length) return `<div class="card listcard"><div class="noitems">No tickets match these filters.</div></div>`;
+  if (partner) {
+    return `<div class="card listcard">
+      <table class="lvtbl lv-posp">
+        <thead>
+          <tr>
+            <th>Ticket</th>
+            <th>Policy</th>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Product</th>
+            <th>Company</th>
+            <th>Application no.</th>
+            <th>Status</th>
+            <th style="width:176px"></th>
+          </tr>
+        </thead>
+        <tbody>${rows.map(listRow).join('')}</tbody>
+      </table>
+    </div>`;
+  }
   return `<div class="card listcard">
     <table class="lvtbl">
       <thead>
@@ -525,7 +563,7 @@ function listHTML() {
           <th style="width:${P}">Ticket / policy</th>
           <th style="width:${C}">Customer</th>
           <th style="width:${PR}">Product / company</th>
-          ${role().key === 'partner' ? '' : `<th style="width:${PO}">POSP / region</th>`}
+          <th style="width:${PO}">POSP / region</th>
           <th style="width:${ST}">Status</th>
           <th style="width:196px"></th>
         </tr>
@@ -824,16 +862,16 @@ function detailHTML(t) {
 
   const header = `<div class="card dhead">
     <div class="dhrow">
-      <div style="min-width:0">
-        <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
-        <div class="dhname">${esc(t.customer.toUpperCase())}</div>
-      </div>
+      <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
       <div class="dhact">
-        <span class="dhstatus">${pill(t.pivcStatus)}</span>
         ${rights.resend ? `<button class="btn small primary" id="btn-resend">${ICON.send} Link</button>` : ''}
         <button class="btn ghost small" id="btn-tl">Timeline</button>
         ${canDl ? `<button class="btn ghost small" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
+    </div>
+    <div class="dhrow2">
+      <h1 class="dhname">${esc(t.customer.toUpperCase())}</h1>
+      <span class="dhstatus">${pill(t.pivcStatus)}</span>
     </div>
   </div>`;
 
@@ -890,13 +928,6 @@ function detailHTML(t) {
     row('RM', t.rm),
   ].join(''), 2);
 
-  const ans = x.verified ? 'Yes' : x.notVerified ? 'No' : 'Pending';
-  const against = x.notVerified ? 'Question 4, expected yes, customer said no.' : '';
-  const qs = r.key === 'partner' && against
-    ? `<div class="card"><div class="card-body"><div class="sect blockhead">Answer against expectation</div>
-         <div class="oneline">${esc(against)}</div></div></div>`
-    : '';
-
   /* partner: no media at all, one spoken line instead */
   const said = r.key === 'partner' && x.notVerified
     ? `<div class="card"><div class="card-body">
@@ -916,7 +947,6 @@ function detailHTML(t) {
       <div class="vcol">${proposal}${nominee}</div>
       <div class="vcol">${la}${policy}</div>
     </div>
-    ${qs}
   </div>`;
 }
 
@@ -1064,7 +1094,7 @@ function render() {
         ${
           detail
             ? `${rolebarHTML()}${detailHTML(detail)}`
-            : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b></div>
+            : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b><span class="spacer"></span><span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span></div>
                ${rolebarHTML()}
                ${filtersHTML()}
                ${listHTML()}`
