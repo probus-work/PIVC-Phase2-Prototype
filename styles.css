@@ -951,10 +951,10 @@ details.sec .secbody { padding:0 2px 12px; }
 .dmenu { min-width:210px; }
 .dmenu-range { display:flex; align-items:center; gap:6px; padding:6px 4px 2px; border-top:1px solid var(--line-soft,#eef1f7); margin-top:4px; }
 .ftoolrow .fsearch { display:flex; align-items:center; gap:6px; flex:0 1 auto; min-width:0; margin:0; width:auto; }
-.ftoolrow .searchbar { flex:0 1 420px; width:420px; min-width:200px; height:30px; }
+.ftoolrow .searchbar { flex:0 1 420px; width:420px; min-width:0; height:30px; }
 .ftoolrow .searchbar .sb-input { font-size:11.5px; }
 .ftoolrow .sb-pick { font-size:10.5px; max-width:104px; }
-.ftoolrow #btn-search, .ftoolrow #btn-reset { height:30px; padding:0 9px; font-size:11px; }
+.ftoolrow #btn-search, .ftoolrow #btn-reset { height:30px; padding:0 8px; font-size:11px; flex:0 0 auto; }
 .ftoolrow .fbtns { flex:0 0 auto; }
 
 /* ---- case header: back link + actions on line one, name + status on line two ---- */
@@ -968,3 +968,41 @@ details.sec .secbody { padding:0 2px 12px; }
 .dhrow2 { display:flex; align-items:center; gap:10px; margin-top:6px; }
 .dhead .dhname { font-size:19px; font-weight:700; letter-spacing:.2px; margin:0; line-height:1.15; display:block; }
 .dhead .dhstatus { display:inline-flex; align-items:center; margin:0; }
+
+/* ---- date back to visible boxes, still on the toolbar row ---- */
+.ftoolrow .dfull { display:flex; align-items:center; gap:4px; flex:0 0 auto; }
+.ftoolrow .dfull .dsel > summary { width:96px; height:30px; padding:0 8px; font-size:10.5px; font-weight:600;
+  border:1px solid #d6dcf0; border-radius:6px; gap:4px; min-width:0; }
+.ftoolrow .dfull .dsel > summary .caret { margin-left:auto; display:inline-flex; }
+.ftoolrow .dfull .dbdate { width:96px; height:30px; font-size:10.5px; padding:0 4px; border-radius:6px; }
+.ftoolrow .dfull .dbto { font-size:10px; color:#6b7590; }
+
+/* ---- tighter toolbar numbers ---- */
+.ftoolrow { gap:4px; }
+.ftoolrow .field.w-status select { width:96px; }
+.ftoolrow .field.w-posp select { width:104px; }
+.ftoolrow .field.w-company select { width:88px; }
+.ftoolrow .dfull .dsel > summary { width:92px; }
+.ftoolrow .dfull .dbdate { width:94px; }
+.ftoolrow #btn-search, .ftoolrow #btn-reset { padding:0 7px; }
+.ftoolrow .searchbar .sb-input { font-size:11px; }
+.rolebar .rscope { font-size:10.5px; font-weight:700; letter-spacing:.02em; color:#1b2559; background:#eef1fa;
+  border:1px solid #d6dcf0; border-radius:10px; padding:2px 8px; white-space:nowrap; }
+
+/* ---- final toolbar fit at 1280 ---- */
+.ftoolrow { gap:3px; }
+.ftoolrow .field.w-status select { width:92px; }
+.ftoolrow .field.w-posp select { width:100px; }
+.ftoolrow .field.w-company select { width:84px; }
+.ftoolrow .dfull .dbdate { width:88px; font-size:10px; }
+.ftoolrow .dfull .dsel > summary { width:90px; font-size:10px; }
+.ftoolrow .sb-pick { font-size:10px; max-width:96px; }
+.ftoolrow #btn-search, .ftoolrow #btn-reset { padding:0 6px; font-size:10.5px; }
+
+/* ---- date boxes: room to read the value, aligned with the selects ---- */
+.ftoolrow .dfull { align-items:flex-end; }
+.ftoolrow .dfull .dbdate { width:106px; font-size:10.5px; padding:0 5px; }
+.ftoolrow .dfull .dsel > summary { width:96px; font-size:10.5px; }
+.ftoolrow .dfull .dbto { padding-bottom:8px; }
+
+.ftoolrow .field select { font-size:10.5px; padding:0 20px 0 7px; }

@@ -346,6 +346,11 @@ function topbarHTML() {
   </header>`;
 }
 
+function scopeTag(r) {
+  const bits = [r.region, r.branch].filter(Boolean);
+  return bits.length ? `<span class="rscope">${esc(bits.join(' \u00b7 '))}</span>` : '';
+}
+
 function rolebarHTML() {
   const r = role();
   const ro = !r.rights.remark && !r.rights.resend;
@@ -353,6 +358,7 @@ function rolebarHTML() {
   <div class="rolebar">
     <span class="tag ${ro ? 'ro' : ''}">Viewing as ${esc(r.label)}</span>
     <span class="rline"><b>${esc(r.person)}</b> — ${esc(r.line)}</span>
+    ${scopeTag(r)}
     <span class="spacer"></span>
     <span class="samplebadge">Sample data</span>
   </div>`;
@@ -374,11 +380,9 @@ function dateBarHTML() {
   const f = state.f;
   const chosen = (f.dates || []).map((k) => (DATE_FIELDS.find((d) => d.key === k) || {}).label).filter(Boolean);
   const field = chosen.length ? chosen.join(', ') : 'Issue date';
-  const range = f.from || f.to ? `${f.from ? shortDate(f.from) : 'any'} \u2013 ${f.to ? shortDate(f.to) : 'any'}` : '';
-  const label = range ? `${field} \u00b7 ${range}` : field;
-  return `<div class="dcompact">
-    <details class="ms" ${state.msOpen ? 'open' : ''} id="ms-dates">
-      <summary title="${esc(label)}">${esc(label)}<span class="caret">${ICON.caret}</span></summary>
+  return `<div class="dfull">
+    <details class="ms dsel" ${state.msOpen ? 'open' : ''} id="ms-dates">
+      <summary title="${esc(field)}">${esc(field)}<span class="caret">${ICON.caret}</span></summary>
       <div class="msmenu dmenu">
         ${DATE_FIELDS.map((d) => `<label class="msrow"><input type="checkbox" data-date="${d.key}" ${(f.dates || []).includes(d.key) ? 'checked' : ''}> ${esc(d.label)}</label>`).join('')}
         ${(f.dates || []).includes('payout')
@@ -387,13 +391,11 @@ function dateBarHTML() {
               ${cyclesIn(scoped()).map((c) => `<option value="${esc(c.key)}" ${f.cycle === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
             </select>`
           : ''}
-        <div class="dmenu-range">
-          <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
-          <span class="dbto">to</span>
-          <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
-        </div>
       </div>
     </details>
+    <input type="date" class="dbdate" id="f-from" value="${esc(f.from)}" title="From date">
+    <span class="dbto">to</span>
+    <input type="date" class="dbdate" id="f-to" value="${esc(f.to)}" title="To date">
   </div>`;
 }
 
@@ -407,12 +409,12 @@ function filtersHTML() {
     r.key === 'compliance' || r.branches
       ? `<div class="field w-region"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
       : r.region
-        ? `<div class="field w-region"><label>Region</label><span class="fx" title="Fixed for this role">${esc(r.region)}</span></div>`
+        ? ''
         : '';
   const branchField = r.branches
     ? `<div class="field w-branch"><label>Branch</label><select id="f-branch">${opts(branches, f.branch, 'All branches')}</select></div>`
     : r.branch
-      ? `<div class="field w-branch"><label>Branch</label><span class="fx" title="Fixed for this role">${esc(r.branch)}</span></div>`
+      ? ''
       : '';
   const searchOpts = [
     ['all', 'All'], ['mobile', 'Mobile no.'], ['pan', 'PAN no.'], ['application', 'Application no.'],
@@ -496,8 +498,10 @@ function listRow(t) {
     return `<tr class="lvrow" data-open="${esc(t.id)}">
       <td><div class="lvt mono">${esc(t.ticketNo)}</div></td>
       <td><div class="lvt mono">${esc(t.policyNo)}</div></td>
-      <td><div class="lvt w">${esc(t.customer)}</div></td>
-      <td><div class="lvt mono">${esc(x.mob)}</div></td>
+      <td>
+        <div class="lvt">${esc(t.customer)}</div>
+        <div class="lvs mono">${esc(x.mob)}</div>
+      </td>
       <td><div class="lvt w">${esc(t.product)} &middot; ${esc(t.subProduct)}</div></td>
       <td><div class="lvt w">${esc(t.company)}</div></td>
       <td><div class="lvt mono">${esc(t.appNo)}</div></td>
@@ -544,7 +548,6 @@ function listHTML() {
             <th>Ticket</th>
             <th>Policy</th>
             <th>Customer</th>
-            <th>Phone</th>
             <th>Product</th>
             <th>Company</th>
             <th>Application no.</th>
