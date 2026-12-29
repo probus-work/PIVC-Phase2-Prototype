@@ -853,3 +853,23 @@ details.sec .secbody { padding:0 2px 12px; }
 .outnext { font-size:11.5px; color:#475569; margin-top:5px; line-height:1.4; }
 .outmeta { font-size:10px; color:#94a3b8; margin-top:5px; }
 .dhstatus { display:inline-flex; align-items:center; margin-right:2px; }
+/* ---- tickets list: the tickets screen is a dense table, one row per case ---- */
+.listcard { padding:0; overflow:hidden; }
+.lvtbl { width:100%; border-collapse:collapse; table-layout:auto; font-size:11.5px; }
+.lvtbl thead th { position:sticky; top:0; z-index:1; text-align:left; font-size:9.5px; letter-spacing:.06em;
+  text-transform:uppercase; color:#6b7590; background:#f5f7fc; padding:8px 10px; border-bottom:1px solid var(--line,#dde4ee); white-space:nowrap; }
+.lvtbl td { padding:7px 10px; border-bottom:1px solid #eef1f7; vertical-align:middle; }
+.lvrow { cursor:pointer; }
+.lvrow:hover td { background:#f7f9fd; }
+.lvrow:last-child td { border-bottom:0; }
+.lvt { color:#1b2559; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lvs { color:#7c8798; font-size:10.5px; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.lvage { color:#475569; font-weight:600; white-space:nowrap; }
+.lvnext { color:#1b2559; font-size:11px; }
+.lvact { text-align:right; white-space:nowrap; }
+.lva { border:0; background:none; padding:0 0 0 10px; font:inherit; font-size:11px; font-weight:700; color:var(--navy,#2b3d83);
+  text-decoration:underline; cursor:pointer; }
+.lva:hover { color:#0090a8; }
+.lvtbl .pill { font-size:9.5px; white-space:nowrap; }
+.lvtbl td:first-child, .lvtbl th:first-child { padding-left:12px; }
+.lvnext { white-space:nowrap; }

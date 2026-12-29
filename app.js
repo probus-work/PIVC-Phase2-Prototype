@@ -104,7 +104,7 @@ function dateOf(t, key) {
 const state = {
   role: 'rm',
   view: 'board',
-  layout: 'cards',
+  layout: 'list',
   tl: false,
   msOpen: false,
   modalMode: 'resend',
@@ -390,10 +390,6 @@ function dateBarHTML() {
     </div>
     <span class="spacer"></span>
     <span class="tiny muted">Showing <b>${visible().length}</b> of ${scoped().length} tickets</span>
-    <div class="seg" role="group" aria-label="Cards or list">
-      <button class="segbtn ${state.layout === 'cards' ? 'on' : ''}" data-layout="cards">Cards</button>
-      <button class="segbtn ${state.layout === 'list' ? 'on' : ''}" data-layout="list">List</button>
-    </div>
   </div>`;
 }
 
@@ -480,6 +476,80 @@ function cardHTML(t) {
     </div>
     ${cardFooter(t)}
   </article>`;
+}
+
+/* ---------- tickets list: one row per case, only what decides the next step ---------- */
+const NEXT_STEP = {
+  'In Progress': 'Call the customer',
+  'Under Review': 'RM to comment',
+  'System Verified': 'Awaiting auditor',
+  'Auditor Verified': 'Issue the policy',
+  'Auditor Not Verified': 'Fix and re-call',
+  'Non Contactable': 'Resend the link',
+};
+
+function ageDays(t) {
+  const d = String(t.entryDate || '').slice(0, 10);
+  if (!d) return '\u2014';
+  const then = new Date(d + 'T00:00:00');
+  if (isNaN(then)) return '\u2014';
+  const days = Math.floor((Date.now() - then.getTime()) / 86400000);
+  return days >= 0 ? days + 'd' : '\u2014';
+}
+
+function listRow(t) {
+  const x = extra(t);
+  const r = role();
+  const acts = r.key === 'compliance'
+    ? `<button class="lva" data-dl="${esc(t.id)}">Download</button>`
+    : `${r.rights.resend ? `<button class="lva" data-resend="${esc(t.id)}">Resend</button>` : ''}
+       <button class="lva" data-open="${esc(t.id)}">Open</button>`;
+  return `<tr class="lvrow" data-open="${esc(t.id)}">
+    <td>
+      <div class="lvt mono">${esc(t.ticketNo)}</div>
+      <div class="lvs mono">${esc(t.policyNo)}</div>
+    </td>
+    <td>
+      <div class="lvt">${esc(t.customer)}</div>
+      <div class="lvs mono">${esc(x.mob)}</div>
+    </td>
+    <td>
+      <div class="lvt">${esc(t.product)} &middot; ${esc(t.subProduct)}</div>
+      <div class="lvs">${esc(t.company)}</div>
+    </td>
+    <td>
+      <div class="lvt">${esc(t.partner)}</div>
+      <div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>
+    </td>
+    <td><div class="lvt">${esc(t.rm)}</div><div class="lvs">RM</div></td>
+    <td>${pill(t.pivcStatus)}</td>
+    <td class="lvage">${esc(ageDays(t))}</td>
+    <td><div class="lvnext">${esc(NEXT_STEP[t.pivcStatus] || '\u2014')}</div></td>
+    <td class="lvact">${acts}</td>
+  </tr>`;
+}
+
+function listHTML() {
+  const rows = visible().slice().sort((a, b) => (a.entryDate < b.entryDate ? -1 : a.entryDate > b.entryDate ? 1 : 0));
+  if (!rows.length) return `<div class="card listcard"><div class="noitems">No tickets match these filters.</div></div>`;
+  return `<div class="card listcard">
+    <table class="lvtbl">
+      <thead>
+        <tr>
+          <th style="width:116px">Ticket / policy</th>
+          <th style="width:118px">Customer</th>
+          <th style="width:140px">Product / company</th>
+          <th style="width:158px">POSP / region</th>
+          <th style="width:96px">Owner</th>
+          <th style="width:138px">Status</th>
+          <th style="width:46px">Age</th>
+          <th style="width:132px">Next step</th>
+          <th style="width:104px"></th>
+        </tr>
+      </thead>
+      <tbody>${rows.map(listRow).join('')}</tbody>
+    </table>
+  </div>`;
 }
 
 function boardHTML() {
@@ -1005,7 +1075,7 @@ function render() {
                ${rolebarHTML()}
                ${dateBarHTML()}
                ${filtersHTML()}
-               ${state.layout === 'list' ? listHTML() : boardHTML()}`
+               ${listHTML()}`
         }
       </main>
       ${detail ? sheetHTML() : ''}
