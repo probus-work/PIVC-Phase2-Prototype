@@ -107,7 +107,6 @@ const state = {
   layout: 'list',
   tl: false,
   msOpen: false,
-  modalMode: 'resend',
   ch: { email: true, wa: true },
   reasonDraft: '',
   id: null,
@@ -457,7 +456,7 @@ function cardActions(t) {
 
 function cardFooter(t) {
   if (role().key !== 'rm') return '';
-  return `<div class="tc-foot"><button class="tlink" data-open="${esc(t.id)}">Open</button><button class="tlink" data-resend="${esc(t.id)}" title="Send the link again (reason required)">Resend link</button></div>`;
+  return `<div class="tc-foot"><button class="tlink" data-open="${esc(t.id)}">Open</button><button class="tlink" data-resend="${esc(t.id)}" title="Reset and send a new link (reason required)">Link</button></div>`;
 }
 
 function cardHTML(t) {
@@ -765,9 +764,172 @@ function zoomHTML() {
         <button class="btn small ghost" data-rot="1">${ICON.rot || '⟳'} Rotate</button>
         <button class="icon-btn" id="zoom-x" title="Close">✕</button>
       </div>
-      <div class="zoombody"><div class="zoominner" style="transform:rotate(${z.rot}deg)">${tile(z.kind, x, t)}</div></div>
+      <div class="zoombody">${z.kind === 'video'
+        ? `<video class="zoomvideo" controls autoplay muted playsinline><source src="livecheck-sample.mp4" type="video/mp4"><source src="livecheck-sample.webm" type="video/webm"></video>`
+        : `<div class="zoominner" style="transform:rotate(${z.rot}deg)">${tile(z.kind, x, t)}</div>`}</div>
     </div>
   </div>`;
+}
+
+/* ---------- compliance: the whole case's verification files in one download ---------- */
+const CRC_T = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+function zipOf(files) {
+  const enc = new TextEncoder();
+  const u16 = (n) => [n & 255, (n >> 8) & 255];
+  const u32 = (n) => [n & 255, (n >> 8) & 255, (n >> 16) & 255, (n >> 24) & 255];
+  const dt = 0;
+  const dd = ((2026 - 1980) << 9) | (12 << 5) | 29;
+  const parts = [];
+  const cd = [];
+  let off = 0;
+  files.forEach((f) => {
+    const nb = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const n = f.data.length;
+    const lh = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0), ...u16(0), ...u16(dt), ...u16(dd), ...u32(crc), ...u32(n), ...u32(n), ...u16(nb.length), ...u16(0), ...nb]);
+    parts.push(lh, f.data);
+    cd.push({ nb, crc, n, off });
+    off += lh.length + n;
+  });
+  const cdStart = off;
+  let cdLen = 0;
+  cd.forEach((c) => {
+    const h = new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0), ...u16(0), ...u16(dt), ...u16(dd), ...u32(c.crc), ...u32(c.n), ...u32(c.n), ...u16(c.nb.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(c.off), ...c.nb]);
+    parts.push(h);
+    cdLen += h.length;
+  });
+  parts.push(new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(cd.length), ...u16(cd.length), ...u32(cdLen), ...u32(cdStart), ...u16(0)]));
+  return new Blob(parts, { type: 'application/zip' });
+}
+
+function canvasBytes(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  draw(c.getContext('2d'), w, h);
+  return new Promise((res) => c.toBlob((b) => b.arrayBuffer().then((a) => res(new Uint8Array(a))), 'image/png'));
+}
+
+function sampleStamp(g, w, h, text) {
+  g.save();
+  g.translate(w / 2, h / 2);
+  g.rotate(-Math.PI / 9);
+  g.fillStyle = 'rgba(43,61,131,0.10)';
+  g.font = 'bold 34px Arial, sans-serif';
+  g.textAlign = 'center';
+  g.fillText(text, 0, 0);
+  g.restore();
+  g.textAlign = 'left';
+}
+
+function panImage(x, t) {
+  return canvasBytes(760, 460, (g, w, h) => {
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#c9cfdd';
+    g.lineWidth = 3;
+    g.strokeRect(2, 2, w - 4, h - 4);
+    g.fillStyle = '#1b2559';
+    g.font = 'bold 24px Arial, sans-serif';
+    g.fillText('INCOME TAX DEPARTMENT', 34, 56);
+    g.fillStyle = '#4a5468';
+    g.font = '16px Arial, sans-serif';
+    g.fillText('GOVT. OF INDIA', 34, 82);
+    g.fillStyle = '#6b7a90';
+    g.font = '14px Arial, sans-serif';
+    g.fillText('Permanent Account Number', 34, 130);
+    g.fillStyle = '#0f1c3f';
+    g.font = 'bold 42px "DejaVu Sans Mono", monospace';
+    g.fillText(String(x.pan).split('').join(' '), 34, 182);
+    const row = (label, value, y) => {
+      g.fillStyle = '#7b8496';
+      g.font = '14px Arial, sans-serif';
+      g.fillText(label, 34, y);
+      g.fillStyle = '#1b2559';
+      g.font = 'bold 18px Arial, sans-serif';
+      g.fillText(value, 190, y);
+    };
+    row('Name', String(t.customer).toUpperCase(), 240);
+    row('Date of Birth', String(x.dob), 280);
+    row('Signature', '', 330);
+    g.strokeStyle = '#9aa3b5';
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(190, 334);
+    g.lineTo(360, 334);
+    g.stroke();
+    sampleStamp(g, w, h, 'SAMPLE - NOT A REAL DOCUMENT');
+    g.fillStyle = '#8b93a4';
+    g.font = '13px Arial, sans-serif';
+    g.fillText('Mock file made by the PIVC Phase 2 prototype for ' + t.ticketNo + '.', 34, h - 26);
+  });
+}
+
+function photoImage(t) {
+  const initials = String(t.customer).split(' ').map((w2) => w2[0]).join('').slice(0, 2).toUpperCase();
+  return canvasBytes(520, 640, (g, w, h) => {
+    g.fillStyle = '#eef1f7';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#cfd6e4';
+    g.beginPath();
+    g.arc(w / 2, h / 2 - 30, 96, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#6b7a90';
+    g.font = 'bold 62px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.fillText(initials, w / 2, h / 2 - 8);
+    g.textAlign = 'left';
+    g.fillStyle = '#4a5468';
+    g.font = '20px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.fillText('Customer photo · sample', w / 2, h - 64);
+    g.font = '14px Arial, sans-serif';
+    g.fillStyle = '#8b93a4';
+    g.fillText(t.ticketNo, w / 2, h - 34);
+    g.textAlign = 'left';
+    sampleStamp(g, w, h, 'SAMPLE');
+  });
+}
+
+async function downloadAllFiles(t) {
+  if (!t) return;
+  const x = extra(t);
+  toast('Preparing the three case files…');
+  try {
+    const pan = await panImage(x, t);
+    const photo = await photoImage(t);
+    const vr = await fetch('livecheck-sample.mp4');
+    if (!vr.ok) throw new Error('The sample video could not be fetched (' + vr.status + ').');
+    const video = new Uint8Array(await vr.arrayBuffer());
+    const note = 'Sample verification files for ' + t.ticketNo + ' (' + t.customer + ').\n'
+      + 'Made by the PIVC Phase 2 prototype. Not real customer documents.\n'
+      + 'PAN card: rendered from the sample case data.\n'
+      + 'Customer photo: a placeholder, the prototype holds no real photograph.\n'
+      + 'Live check video: one shared sample clip used for every case.\n';
+    const zip = zipOf([
+      { name: t.ticketNo + '-PAN-card.png', data: pan },
+      { name: t.ticketNo + '-customer-photo.png', data: photo },
+      { name: t.ticketNo + '-live-check.mp4', data: video },
+      { name: 'README.txt', data: new TextEncoder().encode(note) },
+    ]);
+    const url = URL.createObjectURL(zip);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = t.ticketNo + '-verification-files.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
+    toast('Downloaded ' + t.ticketNo + ': photo, PAN card, video and a README as one zip.');
+  } catch (err) {
+    toast(String((err && err.message) || err));
+  }
 }
 
 /* ---------- ticket detail, in the order of the product case page ---------- */
@@ -869,6 +1031,7 @@ function detailHTML(t) {
       <div class="dhact">
         ${rights.resend ? `<button class="btn small primary" id="btn-resend">${ICON.send} Link</button>` : ''}
         <button class="btn ghost small" id="btn-tl">Timeline</button>
+        ${r.key === 'compliance' ? `<button class="btn ghost small" id="btn-dlall" title="Download the photo, the PAN card and the live check video together">${ICON.dl} Download all files</button>` : ''}
         ${canDl ? `<button class="btn ghost small" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
     </div>
@@ -946,6 +1109,14 @@ function detailHTML(t) {
     ${showScript ? scriptCard() : ''}
     ${said}
     ${reasonCard(t, x)}
+    ${r.key === 'partner' ? '' : `<div class="card"><div class="card-body">
+      <div class="sect blockhead">Verification assets<span class="sectnote">sample files for the demo</span></div>
+      <div class="tiles">
+        <div class="tile" data-zoom="photo" title="Open the customer photo">${tile('photo', x, t)}<div class="tilecap">Customer photo</div></div>
+        <div class="tile" data-zoom="pan" title="Open the PAN card">${tile('pan', x, t)}<div class="tilecap">PAN card</div></div>
+        <div class="tile" data-zoom="video" title="Play the live check video">${tile('video', x, t)}<div class="tilecap">Live check video</div></div>
+      </div>
+    </div></div>`}
     <div class="vcards">
       <div class="vcol">${proposal}${nominee}</div>
       <div class="vcol">${la}${policy}</div>
@@ -956,10 +1127,10 @@ function detailHTML(t) {
 function auditRows(t, x) {
   const rows = [{ when: t.entryDate, who: 'Portal API', what: 'Case created from the offline MIS' }];
   rows.push({ when: t.linkSentAt, who: 'system', what: 'Status set to Link Sent' });
-  t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link resent · reason saved in the remark log' }));
+  t.resends.forEach((z) => rows.push({ when: z.at, who: z.role + ' ' + z.by, what: 'Link reset and sent · reason saved in the remark log' }));
   t.remarks.forEach((m) => {
     if (m.role === 'caller') rows.push({ when: m.at, who: 'Verifier', what: m.tag || 'Remark recorded' });
-    else if (m.kind === 'resend') return;
+    else if (m.kind === 'resend' || m.kind === 'reset') return;
     else rows.push({ when: m.at, who: m.role === 'customer' ? 'customer' : m.by, what: m.tag });
   });
   return rows.sort((a, b) => (a.when < b.when ? 1 : -1)).slice(0, 9);
@@ -976,7 +1147,7 @@ function timelineEntries(t, x) {
   out.push({ at: t.linkSentAt, tone: 'auto', title: 'Assigned to ' + t.verifier, tag: 'Auto (round-robin)', lines: [] });
   t.resends.forEach((z) => out.push({
     at: z.at,
-    title: 'Link resent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : z.channel === 'WhatsApp' ? 'WhatsApp' : 'mail'),
+    title: 'New link sent - ' + (z.channel === 'Email + WhatsApp' ? 'mail + WhatsApp' : z.channel === 'WhatsApp' ? 'WhatsApp' : 'mail'),
     tag: 'Manual', tone: 'manual',
     lines: [{ v: 'By ' + z.by + ' (' + z.role + ')' }, { v: 'Reason: ' + (z.reason || 'not recorded') }],
   }));
@@ -984,7 +1155,7 @@ function timelineEntries(t, x) {
     at: u.at, title: 'Details updated from the customer', tag: 'Automatic', lines: [{ v: u.text }],
   }));
   t.remarks.forEach((m) => {
-    if (m.kind === 'resend') return;
+    if (m.kind === 'resend' || m.kind === 'reset') return;
     if (m.role === 'system' && /Link sent/i.test(m.tag || '')) return;
     out.push({
       at: m.at,
@@ -1043,7 +1214,6 @@ function modalHTML() {
   if (!state.resendOpen) return '';
   const t = ticketById(state.id);
   if (!t) return '';
-  const reset = state.modalMode === 'reset';
   const x = extra(t);
   return `
   <div class="overlay" id="overlay">
@@ -1056,16 +1226,10 @@ function modalHTML() {
         <button class="icon-btn" id="modal-x" title="Close">✕</button>
       </div>
       <div class="modal-body">
-        <div class="chanlab">What to send</div>
-        <div class="modes">
-          <label class="mode${reset ? '' : ' on'}">
-            <input type="radio" name="linkmode" data-mode="resend" ${reset ? '' : 'checked'}>
-            <span><b>Resend the existing link</b><em>The same link goes to the customer again.</em></span>
-          </label>
-          <label class="mode${reset ? ' on' : ''}">
-            <input type="radio" name="linkmode" data-mode="reset" ${reset ? 'checked' : ''}>
-            <span><b>Reset and send a new link</b><em>The old link stops working. A new one is created and sent.</em></span>
-          </label>
+        <div class="chanlab">What happens</div>
+        <div class="oneway">
+          <b>Reset and send a new link</b>
+          <em>The old link stops working. A new one is created and sent to the customer.</em>
         </div>
         <div class="chanlab">Send on</div>
         <div class="chans">
@@ -1079,7 +1243,7 @@ function modalHTML() {
         <span class="err" id="resend-err"></span>
         <span class="spacer"></span>
         <button class="btn ghost" id="modal-cancel">Cancel</button>
-        <button class="btn primary" id="modal-send">${ICON.send} ${reset ? 'Reset &amp; send link' : 'Send link'}</button>
+        <button class="btn primary" id="modal-send">${ICON.send} Reset &amp; send link</button>
       </div>
     </div>
   </div>`;
@@ -1142,13 +1306,14 @@ document.addEventListener('click', (e) => {
     const d = document.getElementById('ms-dates');
     if (d) d.open = false;
   }
-  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,[data-ch],#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
+  const el = e.target.closest('[data-layout],[data-open],[data-dl],[data-send],[data-resend],[data-date],[data-inert],[data-zoom],#btn-search,#btn-reset,#btn-rail,#btn-back,#btn-tl,#btn-copy,#btn-remark,#btn-resend,#btn-resend-top,#btn-sendmail,#btn-sendwa,#btn-dlall,[data-ch],#sheet-x,#sheetwrap,#ms-dates,#modal-cancel,#modal-x,#modal-send,#overlay,#zoom-x,#zoomoverlay');
   if (!el) return;
 
   if (el.dataset.layout) { state.layout = el.dataset.layout; render(); return; }
   if (el.dataset.open) { state.view = 'detail'; state.id = el.dataset.open; render(); window.scrollTo(0, 0); return; }
-  if (el.dataset.resend) { state.id = el.dataset.resend; state.modalMode = 'resend'; state.ch = lastChannels(ticketById(el.dataset.resend)); state.reasonDraft = ''; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
+  if (el.dataset.resend) { state.id = el.dataset.resend; state.ch = lastChannels(ticketById(el.dataset.resend)); state.reasonDraft = ''; state.resendOpen = true; render(); const b = document.getElementById('resend-reason'); if (b) b.focus(); return; }
   if (el.dataset.dl) { toast('Sample: the case PDF would download here.'); return; }
+  if (el.id === 'btn-dlall') { downloadAllFiles(ticketById(state.id)); return; }
   if (el.dataset.inert) { toast(`"${el.dataset.inert}" is part of the product shell, not built in this prototype.`); return; }
   if (el.id === 'btn-rail') { state.rail = !state.rail; render(); return; }
   if (el.id === 'btn-search') { render(); toast('Filters applied.'); return; }
@@ -1180,7 +1345,7 @@ document.addEventListener('click', (e) => {
     t.failedLogins = 0;
     t.resends.push({ at, by: role().person, role: role().label, reason, channel: both ? 'Email + WhatsApp' : 'Email', kind: 'reset' });
     t.remarks.push({
-      at, by: role().person, role: role().label, kind: 'resend',
+      at, by: role().person, role: role().label, kind: 'reset',
       tag: both ? 'Reset & sent · email + WhatsApp' : 'Reset & sent · email',
       text: `Link reset and sent on ${both ? 'email and WhatsApp' : 'email'}.${reason ? ' Reason: ' + reason : ''}`,
     });
@@ -1189,7 +1354,6 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (el.id === 'btn-resend' || el.id === 'btn-resend-top' || el.id === 'btn-sendmail' || el.id === 'btn-sendwa') {
-    state.modalMode = el.id === 'btn-resend-top' ? 'reset' : 'resend';
     state.ch = lastChannels(ticketById(state.id));
     state.reasonDraft = '';
     state.resendOpen = true; render();
@@ -1238,34 +1402,21 @@ document.addEventListener('click', (e) => {
     const channel = on.wa ? 'Email + WhatsApp' : 'Email';
     const t = ticketById(state.id);
     const at = nowIso();
-    const reset = state.modalMode === 'reset';
-    if (reset) {
-      const base = extra(t).link;
-      t.link = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now().toString(36);
-      t.opened = '—';
-      t.failedLogins = 0;
-    }
-    t.resends.push({ at, by: role().person, role: role().label, reason: text, channel, kind: reset ? 'reset' : 'resend' });
+    const base = extra(t).link;
+    t.link = base + (base.indexOf('?') >= 0 ? '&' : '?') + 'v=' + Date.now().toString(36);
+    t.opened = '—';
+    t.failedLogins = 0;
+    t.resends.push({ at, by: role().person, role: role().label, reason: text, channel, kind: 'reset' });
     t.remarks.push({
-      at, by: role().person, role: role().label, kind: 'resend', tag: reset ? 'Link reset & sent' : 'Link sent',
-      text: `${reset ? 'Link reset and a new link sent' : 'Link sent again'} on ${channel}. Reason: ${text}`,
+      at, by: role().person, role: role().label, kind: 'reset', tag: 'Link reset & sent',
+      text: `Link reset and a new link sent on ${channel}. Reason: ${text}`,
     });
     state.resendOpen = false;
     state.reasonDraft = '';
     save(); render();
-    toast(`${reset ? 'New link created and sent' : 'Link sent'} on ${channel}. The reason is saved in the link history.`);
+    toast(`New link created and sent on ${channel}. The reason is saved in the link history.`);
     return;
   }
-});
-
-/* the link dialog's mode choice */
-document.addEventListener('change', (e) => {
-  if (!e.target.dataset || !e.target.dataset.mode) return;
-  const box = document.getElementById('resend-reason');
-  if (box) state.reasonDraft = box.value;
-  state.modalMode = e.target.dataset.mode;
-  render();
-  const b = document.getElementById('resend-reason'); if (b) b.focus();
 });
 
 /* filter inputs */
