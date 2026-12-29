@@ -855,7 +855,7 @@ details.sec .secbody { padding:0 2px 12px; }
 .dhstatus { display:inline-flex; align-items:center; margin-right:2px; }
 /* ---- tickets list: the tickets screen is a dense table, one row per case ---- */
 .listcard { padding:0; overflow:hidden; }
-.lvtbl { width:100%; border-collapse:collapse; table-layout:auto; font-size:11.5px; }
+.lvtbl { width:100%; border-collapse:collapse; table-layout:fixed; font-size:11.5px; }
 .lvtbl thead th { position:sticky; top:0; z-index:1; text-align:left; font-size:9.5px; letter-spacing:.06em;
   text-transform:uppercase; color:#6b7590; background:#f5f7fc; padding:8px 10px; border-bottom:1px solid var(--line,#dde4ee); white-space:nowrap; }
 .lvtbl td { padding:7px 10px; border-bottom:1px solid #eef1f7; vertical-align:middle; }
@@ -910,3 +910,14 @@ details.sec .secbody { padding:0 2px 12px; }
 .fgrid-sm .field.w-branch select { width:132px; }
 .fgrid-sm .fbtns { margin-left:4px; display:flex; align-items:flex-end; }
 .fcard .fsearch { margin-top:8px; }
+
+/* ---- list actions as pills, full-width columns ---- */
+.lvact { text-align:right; white-space:nowrap; }
+.lvact .lvpill + .lvpill { margin-left:8px; }
+.lvpill { display:inline-flex; align-items:center; justify-content:center; height:26px; padding:0 12px;
+  border-radius:13px; font:inherit; font-size:11px; font-weight:650; cursor:pointer; white-space:nowrap; text-decoration:none; }
+.lvpill.primary { background:var(--navy,#2b3d83); border:1px solid var(--navy,#2b3d83); color:#fff; }
+.lvpill.primary:hover { background:#24336f; border-color:#24336f; }
+.lvpill.ghost { background:#fff; border:1px solid #cfd8ee; color:var(--navy,#2b3d83); }
+.lvpill.ghost:hover { background:#f4f6fc; }
+.lvtbl td .lvt, .lvtbl td .lvs { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

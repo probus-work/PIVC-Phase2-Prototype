@@ -484,9 +484,9 @@ function listRow(t) {
   const x = extra(t);
   const r = role();
   const acts = r.key === 'compliance'
-    ? `<button class="lva" data-dl="${esc(t.id)}">Download</button>`
-    : `${r.rights.resend ? `<button class="lva" data-resend="${esc(t.id)}">Link</button>` : ''}
-       <button class="lva" data-open="${esc(t.id)}">Open</button>`;
+    ? `<button class="lvpill ghost" data-dl="${esc(t.id)}">Download</button>`
+    : `${r.rights.resend ? `<button class="lvpill ghost" data-resend="${esc(t.id)}">Link</button>` : ''}
+       <button class="lvpill primary" data-open="${esc(t.id)}">Open Ticket</button>`;
   return `<tr class="lvrow" data-open="${esc(t.id)}">
     <td>
       <div class="lvt mono">${esc(t.ticketNo)}</div>
@@ -510,18 +510,24 @@ function listRow(t) {
 }
 
 function listHTML() {
+  const partner = role().key === 'partner';
+  const P = partner ? '14%' : '14%';
+  const C = partner ? '21%' : '16%';
+  const PR = partner ? '30%' : '19%';
+  const PO = '19%';
+  const ST = partner ? '13%' : '11%';
   const rows = visible().slice().sort((a, b) => (a.entryDate < b.entryDate ? -1 : a.entryDate > b.entryDate ? 1 : 0));
   if (!rows.length) return `<div class="card listcard"><div class="noitems">No tickets match these filters.</div></div>`;
   return `<div class="card listcard">
     <table class="lvtbl">
       <thead>
         <tr>
-          <th style="width:132px">Ticket / policy</th>
-          <th style="width:150px">Customer</th>
-          <th style="width:180px">Product / company</th>
-          ${role().key === 'partner' ? '' : '<th style="width:215px">POSP / region</th>'}
-          <th style="width:155px">Status</th>
-          <th style="width:104px"></th>
+          <th style="width:${P}">Ticket / policy</th>
+          <th style="width:${C}">Customer</th>
+          <th style="width:${PR}">Product / company</th>
+          ${role().key === 'partner' ? '' : `<th style="width:${PO}">POSP / region</th>`}
+          <th style="width:${ST}">Status</th>
+          <th style="width:196px"></th>
         </tr>
       </thead>
       <tbody>${rows.map(listRow).join('')}</tbody>
