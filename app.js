@@ -368,7 +368,7 @@ function dateBarHTML() {
   const f = state.f;
   const chosen = (f.dates || []).map((k) => (DATE_FIELDS.find((d) => d.key === k) || {}).label).filter(Boolean);
   const label = chosen.length ? chosen.join(', ') : 'Pick dates';
-  return `<div class="datebar">
+  return `<div class="frow1">
     <div class="dbgroup">
       <span class="dblabel">Date</span>
       <details class="ms" ${state.msOpen ? 'open' : ''} id="ms-dates">
@@ -400,23 +400,32 @@ function filtersHTML() {
   const f = state.f;
   const regionField =
     r.key === 'compliance' || r.branches
-      ? `<div class="field"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
+      ? `<div class="field w-region"><label>Region</label><select id="f-region">${opts(uniq('region'), f.region, 'All regions')}</select></div>`
       : r.region
-        ? `<div class="field"><label>Region</label><select disabled title="Fixed for this role"><option>${esc(r.region)}</option></select></div>`
+        ? `<div class="field w-region"><label>Region</label><select disabled title="Fixed for this role"><option>${esc(r.region)}</option></select></div>`
         : '';
   const branchField = r.branches
-    ? `<div class="field"><label>Branch</label><select id="f-branch">${opts(branches, f.branch, 'All branches')}</select></div>`
+    ? `<div class="field w-branch"><label>Branch</label><select id="f-branch">${opts(branches, f.branch, 'All branches')}</select></div>`
     : r.branch
-      ? `<div class="field"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
+      ? `<div class="field w-branch"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
       : '';
   const searchOpts = [
     ['all', 'All'], ['mobile', 'Mobile no.'], ['pan', 'PAN no.'], ['application', 'Application no.'],
     ['policy', 'Policy no.'], ['ome', 'OME number'], ['name', 'Customer name'],
   ];
+  const pospField = r.key === 'partner'
+    ? ''
+    : `<div class="field w-posp"><label>POSP</label><select id="f-posp">${opts(uniq('partner'), f.posp, 'All POSPs')}</select></div>`;
   return `
   <div class="card fcard">
-    <div class="fgrid fgrid1">
-      <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
+    ${dateBarHTML()}
+    <div class="fgrid-sm">
+      <div class="field w-status"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
+      ${pospField}
+      <div class="field w-company"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
+      ${regionField}
+      ${branchField}
+      <div class="fbtns"><button class="btn ghost" id="btn-reset">Reset</button></div>
     </div>
     <div class="fsearch">
       <div class="searchbar">
@@ -427,15 +436,6 @@ function filtersHTML() {
         <input id="f-q" class="sb-input" placeholder="Mobile, PAN, application / policy" value="${esc(f.q)}">
       </div>
       <button class="btn primary" id="btn-search">Search</button>
-    </div>
-    <div class="fgrid fgrid2">
-      ${r.key === 'partner' ? '' : `<div class="field"><label>POSP</label><select id="f-posp">${opts(uniq('partner'), f.posp, 'All POSPs')}</select></div>`}
-      <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
-      ${regionField}
-      ${branchField}
-      <div class="fbtns">
-        <button class="btn ghost" id="btn-reset">Reset</button>
-      </div>
     </div>
   </div>`;
 }
@@ -1060,7 +1060,6 @@ function render() {
             ? `${rolebarHTML()}${detailHTML(detail)}`
             : `<div class="crumb"><span>PIVC</span>${ICON.chev}<b>Tickets</b></div>
                ${rolebarHTML()}
-               ${dateBarHTML()}
                ${filtersHTML()}
                ${listHTML()}`
         }
