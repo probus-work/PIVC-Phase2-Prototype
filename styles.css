@@ -881,3 +881,17 @@ details.sec .secbody { padding:0 2px 12px; }
 .mode b { display:block; font-size:12px; color:#1b2559; }
 .mode em { display:block; font-style:normal; font-size:10.5px; color:#6b7a90; margin-top:1px; }
 .modal-body label.mode { text-transform:none; letter-spacing:0; font-size:12px; font-weight:400; color:#1b2559; }
+/* ---- search: one control, picker inside the field, Search at the right ---- */
+.fgrid1 { grid-template-columns: minmax(220px, 260px) !important; }
+.fsearch { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.searchbar { flex:1 1 auto; display:flex; align-items:center; gap:8px; height:34px; padding:0 10px;
+  background:#fff; border:1px solid var(--line,#dde4ee); border-radius:7px; }
+.searchbar:focus-within { border-color:#9db0e8; box-shadow:0 0 0 2px rgba(43,61,131,.08); }
+.sb-pick { border:0; background:transparent; font:inherit; font-size:12px; font-weight:600; color:#1b2559;
+  padding:0 18px 0 0; max-width:170px; outline:none; cursor:pointer;
+  appearance:none; -webkit-appearance:none;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%236b7a90' stroke-width='1.6'/></svg>");
+  background-repeat:no-repeat; background-position:right 2px center; }
+.sb-icon { display:inline-flex; color:#94a3b8; flex:0 0 auto; border-left:1px solid var(--line-soft,#eaeff6); padding-left:8px; }
+.sb-input { flex:1 1 auto; border:0; outline:none; background:transparent; font:inherit; font-size:12.5px; color:#1b2559; min-width:0; }
+.sb-input::placeholder { color:#9aa5b6; }

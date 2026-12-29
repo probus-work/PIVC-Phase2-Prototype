@@ -410,19 +410,23 @@ function filtersHTML() {
       ? `<div class="field"><label>Branch</label><select disabled title="Fixed for this role"><option>${esc(r.branch)}</option></select></div>`
       : '';
   const searchOpts = [
-    ['all', 'All'], ['mobile', 'Mobile number'], ['pan', 'PAN'], ['application', 'Application number'],
-    ['policy', 'Policy number'], ['ome', 'OME number'], ['name', 'Customer name'],
+    ['all', 'All'], ['mobile', 'Mobile no.'], ['pan', 'PAN no.'], ['application', 'Application no.'],
+    ['policy', 'Policy no.'], ['ome', 'OME number'], ['name', 'Customer name'],
   ];
   return `
   <div class="card fcard">
-    <div class="fgrid">
+    <div class="fgrid fgrid1">
       <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
-      <div class="field"><label>Filter by</label>
-        <select id="f-searchBy">
+    </div>
+    <div class="fsearch">
+      <div class="searchbar">
+        <select id="f-searchBy" class="sb-pick" aria-label="Search in">
           ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
+        <span class="sb-icon">${ICON.search}</span>
+        <input id="f-q" class="sb-input" placeholder="Mobile, PAN, application / policy" value="${esc(f.q)}">
       </div>
-      <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(f.q)}"></div>
+      <button class="btn primary" id="btn-search">Search</button>
     </div>
     <div class="fgrid fgrid2">
       ${r.key === 'partner' ? '' : `<div class="field"><label>POSP</label><select id="f-posp">${opts(uniq('partner'), f.posp, 'All POSPs')}</select></div>`}
@@ -430,7 +434,6 @@ function filtersHTML() {
       ${regionField}
       ${branchField}
       <div class="fbtns">
-        <button class="btn primary" id="btn-search">Search</button>
         <button class="btn ghost" id="btn-reset">Reset</button>
       </div>
     </div>
