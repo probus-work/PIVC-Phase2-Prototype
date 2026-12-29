@@ -50,7 +50,7 @@ const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key
 
 const BLANK_FILTERS = {
   company: 'all', region: 'all', branch: 'all',
-  statusType: 'all', posp: 'all', outcome: 'all',
+  statusType: 'all', posp: 'all',
   dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
@@ -210,7 +210,6 @@ function filterMatch(t) {
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
   if (f.posp !== 'all' && t.partner !== f.posp) return false;
-  if (f.outcome !== 'all' && outcomeOf(t) !== f.outcome) return false;
   if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
     const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
     const d = payoutDate(t);
@@ -418,7 +417,6 @@ function filtersHTML() {
   <div class="card fcard">
     <div class="fgrid">
       <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
-      <div class="field"><label>Outcome</label><select id="f-outcome">${opts(['Verified', 'Not Verified', 'Non Contactable', 'Pending'], f.outcome, 'Select Outcome')}</select></div>
       <div class="field"><label>Filter by</label>
         <select id="f-searchBy">
           ${searchOpts.map(([v, l]) => `<option value="${v}" ${f.searchBy === v ? 'selected' : ''}>${l}</option>`).join('')}
@@ -504,7 +502,6 @@ function listRow(t) {
         ? `<div class="lvt">${esc(t.region)}</div><div class="lvs">${esc(t.division)}</div>`
         : `<div class="lvt">${esc(t.partner)}</div><div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>`}
     </td>
-    <td><div class="lvt">${esc(t.rm)}</div><div class="lvs">RM</div></td>
     <td>${pill(t.pivcStatus)}</td>
     <td class="lvact">${acts}</td>
   </tr>`;
@@ -521,7 +518,6 @@ function listHTML() {
           <th style="width:150px">Customer</th>
           <th style="width:180px">Product / company</th>
           <th style="width:${role().key === 'partner' ? '150px' : '215px'}">${role().key === 'partner' ? 'Region' : 'POSP / region'}</th>
-          <th style="width:120px">Owner</th>
           <th style="width:155px">Status</th>
           <th style="width:104px"></th>
         </tr>
