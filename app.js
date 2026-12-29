@@ -49,8 +49,8 @@ const STAGES = [
 const KPI = [{ key: 'all', label: 'All cases' }].concat(STAGES.map((s) => ({ key: s.key, label: s.label })));
 
 const BLANK_FILTERS = {
-  product: 'all', company: 'all', region: 'all', branch: 'all',
-  statusType: 'all', assignUser: 'all', outcome: 'all',
+  company: 'all', region: 'all', branch: 'all',
+  statusType: 'all', posp: 'all', outcome: 'all',
   dates: ['issue'], from: '', to: '', cycle: 'all', searchBy: 'all', q: '',
 };
 const DATE_FIELDS = [
@@ -204,13 +204,12 @@ function scoped() {
 
 function filterMatch(t) {
   const f = state.f;
-  if (f.product !== 'all' && t.product !== f.product) return false;
   if (f.company !== 'all' && t.company !== f.company) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
   if (f.branch !== 'all' && branchOf(t) !== f.branch) return false;
 
   if (f.statusType !== 'all' && t.pivcStatus !== f.statusType) return false;
-  if (f.assignUser !== 'all' && t.rm !== f.assignUser) return false;
+  if (f.posp !== 'all' && t.partner !== f.posp) return false;
   if (f.outcome !== 'all' && outcomeOf(t) !== f.outcome) return false;
   if ((f.dates || []).includes('payout') && f.cycle && f.cycle !== 'all') {
     const c = cyclesIn(scoped()).find((z) => z.key === f.cycle);
@@ -422,7 +421,6 @@ function filtersHTML() {
   return `
   <div class="card fcard">
     <div class="fgrid">
-      <div class="field"><label>Assign User</label><select id="f-assignUser">${opts(uniq('rm'), f.assignUser, 'All')}</select></div>
       <div class="field"><label>Status Type</label><select id="f-statusType">${opts(STAGES.map((s) => s.key), f.statusType, 'All')}</select></div>
       <div class="field"><label>Outcome</label><select id="f-outcome">${opts(['Verified', 'Not Verified', 'Non Contactable', 'Pending'], f.outcome, 'Select Outcome')}</select></div>
       <div class="field"><label>Filter by</label>
@@ -433,7 +431,7 @@ function filtersHTML() {
       <div class="field"><label>Search value</label><input id="f-q" placeholder="Search" value="${esc(f.q)}"></div>
     </div>
     <div class="fgrid fgrid2">
-      <div class="field"><label>Product</label><select id="f-product">${opts(uniq('product'), f.product, 'All')}</select></div>
+      ${r.key === 'partner' ? '' : `<div class="field"><label>POSP</label><select id="f-posp">${opts(uniq('partner'), f.posp, 'All POSPs')}</select></div>`}
       <div class="field"><label>Company</label><select id="f-company">${opts(uniq('company'), f.company, 'All')}</select></div>
       ${regionField}
       ${branchField}
@@ -478,7 +476,6 @@ function cardHTML(t) {
       <div class="k">Application No</div><div class="v mono">${esc(t.appNo)}</div>
       <div class="k">Sub Product</div><div class="v">${esc(t.subProduct)}</div>
       <div class="k">Company</div><div class="v">${esc(t.company)}</div>
-      <div class="k">Caller Name</div><div class="v">Verifier</div>
       <div class="k">Partner Name</div><div class="v">${esc(t.partner)}</div>
     </div>
     ${cardFooter(t)}
@@ -515,17 +512,6 @@ const Q6 = [
   'Is it correct that you have not been instructed by anyone to withhold any benefit or offer from us during this verification call?',
   'Have you received the policy document?',
 ];
-/* what the customer said, per question. sample wording, replaced later */
-const SAID6 = [
-  'Yes sir, I have read the terms and conditions and I agree to them.',
-  'Yes, this is a new policy. I do not have any other policy with this one.',
-  'Yes, I understand I will get only the benefits written in the policy document.',
-  'No sir, nobody offered me anything extra like a card or cashback.',
-  'No sir, nobody told me to hide anything from you.',
-  'Yes sir, I have received the policy document on my email.',
-];
-const SAID6_BAD = 'No sir, the agent told me I will also get a cashless card with this policy.';
-
 const EXTRA = new Map();
 
 function idxOf(t) {
@@ -733,29 +719,6 @@ function scriptCard() {
   </div></div>`;
 }
 
-function transcriptCard(t, x) {
-  const bad = x.notVerified ? 3 : -1;
-  return `<div class="card"><div class="card-body">
-    <div class="sect blockhead">What the customer said <span class="tiny muted">sample transcript of the check, replaced later</span></div>
-    <div class="tran">${Q6.map((q, i) => {
-      const said = i === bad ? SAID6_BAD : SAID6[i];
-      const isBad = i === bad;
-      return `<div class="trrow${isBad ? ' bad' : ''}">
-        <span class="trn">${i + 1}</span>
-        <div class="trbody">
-          <div class="trq">${esc(q)}</div>
-          <div class="tra">
-            <span class="trwho">Customer</span>
-            <span class="trsay">&ldquo;${esc(said)}&rdquo;</span>
-            ${isBad ? '<span class="trflag">Against expectation</span>' : ''}
-          </div>
-        </div>
-      </div>`;
-    }).join('')}</div>
-    <div class="trfoot">Read from the call recording of ${esc(fmtDateTime(t.linkSentAt))}. The verifier is not named on the call log.</div>
-  </div></div>`;
-}
-
 function reasonCard(t, x) {
   const st = t.pivcStatus || '';
   const k = x.notVerified ? 'notverified' : /Reject/i.test(st) ? 'rejected' : x.verified ? 'verified' : 'pending';
@@ -810,22 +773,16 @@ function detailHTML(t) {
     <div class="dhrow">
       <div style="min-width:0">
         <button class="backbtn" id="btn-back">${ICON.back} Back to tickets</button>
-        <div class="dhname">${esc(t.customer.toUpperCase())} ${pill(t.pivcStatus)}</div>
+        <div class="dhname">${esc(t.customer.toUpperCase())}</div>
       </div>
       <div class="dhact">
+        <span class="dhstatus">${pill(t.pivcStatus)}</span>
+        ${rights.resend ? `<button class="btn small primary" id="btn-resend">${ICON.send} Resend link</button>
+        <button class="btn small dark" id="btn-resend-top">${ICON.send} Reset &amp; send new link</button>` : ''}
         <button class="btn ghost small" id="btn-tl">Timeline</button>
         ${canDl ? `<button class="btn ghost small" data-inert="Download case">${ICON.dl} Download case</button>` : ''}
       </div>
     </div>
-    ${
-      rights.resend
-        ? `<div class="sendbar">
-            <button class="btn small primary" id="btn-resend">${ICON.send} Resend link</button>
-            <button class="btn small dark" id="btn-resend-top">${ICON.send} Reset &amp; send new link</button>
-            <span class="tiny muted">Pick the channel and write the reason in the dialog.</span>
-          </div>`
-        : `<div class="sendbar"><span class="tiny muted">${r.key === 'partner' ? 'Partner cannot send the link.' : 'Your role cannot send the link.'}</span></div>`
-    }
   </div>`;
 
   const row = (k, v, mono, wide) => `<div class="vr${wide ? ' wide' : ''}"><span class="vk">${esc(k)}</span><span class="vv${mono ? ' mono' : ''}">${esc(v)}</span></div>`;
@@ -901,7 +858,7 @@ function detailHTML(t) {
     ${header}
     ${linkSentBlock(t)}
     ${showScript ? scriptCard() : ''}
-    ${showScript ? transcriptCard(t, x) : said}
+    ${said}
     ${reasonCard(t, x)}
     <div class="vcards">
       <div class="vcol">${proposal}${nominee}</div>
