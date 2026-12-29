@@ -500,11 +500,10 @@ function listRow(t) {
       <div class="lvt">${esc(t.product)} &middot; ${esc(t.subProduct)}</div>
       <div class="lvs">${esc(t.company)}</div>
     </td>
-    <td>
-      ${r.key === 'partner'
-        ? `<div class="lvt">${esc(t.region)}</div><div class="lvs">${esc(t.division)}</div>`
-        : `<div class="lvt">${esc(t.partner)}</div><div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>`}
-    </td>
+    ${r.key === 'partner' ? '' : `<td>
+      <div class="lvt">${esc(t.partner)}</div>
+      <div class="lvs">${esc(t.region)} &middot; ${esc(t.division)}</div>
+    </td>`}
     <td>${pill(t.pivcStatus)}</td>
     <td class="lvact">${acts}</td>
   </tr>`;
@@ -520,7 +519,7 @@ function listHTML() {
           <th style="width:132px">Ticket / policy</th>
           <th style="width:150px">Customer</th>
           <th style="width:180px">Product / company</th>
-          <th style="width:${role().key === 'partner' ? '150px' : '215px'}">${role().key === 'partner' ? 'Region' : 'POSP / region'}</th>
+          ${role().key === 'partner' ? '' : '<th style="width:215px">POSP / region</th>'}
           <th style="width:155px">Status</th>
           <th style="width:104px"></th>
         </tr>
